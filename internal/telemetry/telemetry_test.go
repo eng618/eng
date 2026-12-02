@@ -1,6 +1,8 @@
 package telemetry_test
 
 import (
+	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -15,7 +17,9 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/eng618/eng/internal/config"
+	"github.com/eng618/eng/internal/log"
 	"github.com/eng618/eng/internal/telemetry"
+	"github.com/eng618/eng/internal/version"
 )
 
 func TestFormatEndpoint(t *testing.T) {
@@ -126,10 +130,20 @@ func TestTelemetryClient_SendAndDrain(t *testing.T) {
 	assert.Equal(t, "application/json", receivedHeaders.Get("Content-Type"))
 	assert.Equal(t, "test-client-id", receivedHeaders.Get("openpanel-client-id"))
 	assert.Equal(t, "test-client-secret", receivedHeaders.Get("openpanel-client-secret"))
+	assert.Equal(t, "eng", receivedHeaders.Get("openpanel-sdk-name"))
+	assert.Equal(t, version.Version, receivedHeaders.Get("openpanel-sdk-version"))
+	ua := receivedHeaders.Get("User-Agent")
+	assert.Contains(t, ua, "eng/")
+	assert.NotContains(t, ua, "Go-http-client")
 	assert.Equal(t, "track", receivedPayload.Type)
 	assert.Equal(t, "test_event", receivedPayload.Payload.Name)
 	assert.Equal(t, "test-profile-123", receivedPayload.Payload.ProfileID)
 	assert.Equal(t, "value", receivedPayload.Payload.Properties["key"])
+	assert.Equal(t, "desktop", receivedPayload.Payload.Properties["__device"])
+	assert.NotEmpty(t, receivedPayload.Payload.Properties["__os"])
+	identify, ok := receivedPayload.Payload.Properties["__identify"].(map[string]any)
+	require.True(t, ok, "track events must carry an OpenPanel identify payload")
+	assert.Equal(t, "test-profile-123", identify["profileId"])
 }
 
 func TestTelemetryClient_Disabled(t *testing.T) {
@@ -176,6 +190,106 @@ func TestTestConnection(t *testing.T) {
 	status, err := telemetry.TestConnection(cfg)
 	require.NoError(t, err)
 	assert.Equal(t, http.StatusOK, status)
+}
+
+func TestSendSyncRetriesGatewayFailure(t *testing.T) {
+	var calls int
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		calls++
+		if calls == 1 {
+			w.WriteHeader(http.StatusBadGateway)
+			_, _ = w.Write([]byte(`{"message":"bad gateway"}`))
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+	}))
+	t.Cleanup(server.Close)
+
+	client := telemetry.NewClient(config.TelemetryConfig{
+		Enabled:      true,
+		APIURL:       server.URL,
+		ClientID:     "id",
+		ClientSecret: "secret",
+		ProfileID:    "profile",
+	}, true)
+	t.Cleanup(func() { client.Drain(time.Second) })
+
+	var buf bytes.Buffer
+	log.SetWriters(&buf, &buf)
+	t.Cleanup(log.ResetWriters)
+
+	status, err := client.SendSync(context.Background(), telemetry.Payload{
+		Type:    "track",
+		Payload: telemetry.EventData{Name: "test_event", ProfileID: "profile"},
+	})
+	require.NoError(t, err)
+	assert.Equal(t, http.StatusOK, status)
+	assert.Equal(t, 2, calls)
+	assert.NotContains(t, buf.String(), "502")
+}
+
+func TestSendSyncDoesNotRetryRejectedEvent(t *testing.T) {
+	var calls int
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		calls++
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = w.Write([]byte(`{"message":"Invalid type"}`))
+	}))
+	t.Cleanup(server.Close)
+
+	client := telemetry.NewClient(config.TelemetryConfig{
+		Enabled:  true,
+		APIURL:   server.URL,
+		ClientID: "id",
+	}, true)
+	t.Cleanup(func() { client.Drain(time.Second) })
+
+	var buf bytes.Buffer
+	log.SetWriters(&buf, &buf)
+	t.Cleanup(log.ResetWriters)
+
+	status, err := client.SendSync(context.Background(), telemetry.Payload{
+		Type:    "track",
+		Payload: telemetry.EventData{Name: "test_event"},
+	})
+	require.Error(t, err)
+	assert.Equal(t, http.StatusBadRequest, status)
+	assert.Equal(t, 1, calls)
+	assert.Contains(t, buf.String(), "HTTP 400")
+	assert.Contains(t, buf.String(), "Invalid type")
+}
+
+func TestSendSyncReportsRepeatedGatewayFailure(t *testing.T) {
+	var calls int
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		calls++
+		w.WriteHeader(http.StatusBadGateway)
+		_, _ = w.Write([]byte("  bad   gateway  "))
+	}))
+	t.Cleanup(server.Close)
+
+	client := telemetry.NewClient(config.TelemetryConfig{
+		Enabled:      true,
+		APIURL:       server.URL,
+		ClientID:     "id",
+		ClientSecret: "super-secret-value",
+		ProfileID:    "profile",
+	}, true)
+	t.Cleanup(func() { client.Drain(time.Second) })
+
+	var buf bytes.Buffer
+	log.SetWriters(&buf, &buf)
+	t.Cleanup(log.ResetWriters)
+
+	status, err := client.SendSync(context.Background(), telemetry.Payload{
+		Type:    "track",
+		Payload: telemetry.EventData{Name: "test_event", ProfileID: "profile"},
+	})
+	require.Error(t, err)
+	assert.Equal(t, http.StatusBadGateway, status)
+	assert.Equal(t, 2, calls)
+	assert.Contains(t, buf.String(), "HTTP 502: bad gateway")
+	assert.NotContains(t, buf.String(), "super-secret-value")
 }
 
 func TestTrackCommand_Integration(t *testing.T) {

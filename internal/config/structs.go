@@ -39,12 +39,18 @@ func GetDotfilesConfig() DotfilesConfig {
 // ContainersConfig holds container-related configuration.
 type ContainersConfig struct {
 	Path string `mapstructure:"path"`
+	// Stacks is the list of user-registered named compose stacks, each
+	// pointing at an arbitrary local root path containing a compose file.
+	Stacks []ComposeStackEntry `mapstructure:"stacks"`
 }
 
 // GetContainersConfig retrieves the containers configuration from Viper.
 func GetContainersConfig() ContainersConfig {
+	var stacks []ComposeStackEntry
+	_ = viper.UnmarshalKey("containers.stacks", &stacks)
 	return ContainersConfig{
-		Path: viper.GetString("containers.path"),
+		Path:   viper.GetString("containers.path"),
+		Stacks: stacks,
 	}
 }
 
@@ -67,15 +73,19 @@ type TelemetryConfig struct {
 	ClientID     string `mapstructure:"-"`
 	ClientSecret string `mapstructure:"-"`
 	ProfileID    string `mapstructure:"profile_id"`
+	// CredentialSource reports where ClientID came from: "build", "environment", or "unset".
+	CredentialSource string `mapstructure:"-"`
 }
 
 // GetTelemetryConfig retrieves the telemetry configuration from Viper.
 func GetTelemetryConfig() TelemetryConfig {
+	clientID, clientSecret, source := resolveTelemetryCredentials()
 	return TelemetryConfig{
-		Enabled:      IsTelemetryEnabled(),
-		APIURL:       DefaultAPIURL,
-		ClientID:     DefaultClientID,
-		ClientSecret: DefaultClientSecret,
-		ProfileID:    viper.GetString("telemetry.profile_id"),
+		Enabled:          IsTelemetryEnabled(),
+		APIURL:           DefaultAPIURL,
+		ClientID:         clientID,
+		ClientSecret:     clientSecret,
+		ProfileID:        viper.GetString("telemetry.profile_id"),
+		CredentialSource: source,
 	}
 }

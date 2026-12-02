@@ -5,8 +5,6 @@ import (
 	"fmt"
 	"net/http"
 	"os"
-	"path/filepath"
-	"regexp"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -34,8 +32,10 @@ and GitHub on secondary devices without needing access to your master key.`,
 }
 
 func init() {
-	SyncGPGCmd.Flags().StringVarP(&syncKeyID, "key-id", "k", "", "GPG key ID (defaults to git user.signingkey)")
-	SyncGPGCmd.Flags().StringVar(&syncKeyserver, "keyserver", "hkps://keys.openpgp.org", "Keyserver URL")
+	SyncGPGCmd.Flags().
+		StringVarP(&syncKeyID, "key-id", "k", "", "GPG key ID (defaults to git user.signingkey)")
+	SyncGPGCmd.Flags().
+		StringVar(&syncKeyserver, "keyserver", "hkps://keys.openpgp.org", "Keyserver URL")
 	SyncGPGCmd.Flags().
 		StringVar(&syncGitHubUser, "github-user", "", "GitHub username to fetch public key from (e.g. eng618)")
 }
@@ -69,8 +69,7 @@ func syncGPG(verbose bool) error {
 	}
 
 	// Validate hex key ID format (16 to 40 hex chars)
-	validKeyID := regexp.MustCompile(`^[0-9A-Fa-f]{16,40}$`)
-	if !validKeyID.MatchString(keyID) {
+	if !validKeyIDRegex.MatchString(keyID) {
 		return fmt.Errorf("invalid GPG key ID format: must be 16 to 40 hexadecimal characters")
 	}
 
@@ -170,13 +169,21 @@ func fetchAndImportGPGURL(url string, verbose bool) error {
 		return fmt.Errorf("received empty key response from %s", url)
 	}
 
-	tempFile := filepath.Join(os.TempDir(), "eng_github_key.asc")
-	if err := os.WriteFile(tempFile, buf.Bytes(), 0o600); err != nil {
+	tempFile, err := os.CreateTemp("", "eng_github_key_*.asc")
+	if err != nil {
+		return fmt.Errorf("failed to create temp key file: %w", err)
+	}
+	defer os.Remove(tempFile.Name())
+
+	if _, err := tempFile.Write(buf.Bytes()); err != nil {
+		tempFile.Close()
 		return fmt.Errorf("failed to write temp key file: %w", err)
 	}
-	defer os.Remove(tempFile)
+	if err := tempFile.Close(); err != nil {
+		return fmt.Errorf("failed to close temp key file: %w", err)
+	}
 
-	cmd := execCommand("gpg", "--import", tempFile)
+	cmd := execCommand("gpg", "--import", tempFile.Name())
 	cmd.Stdout = log.Writer()
 	cmd.Stderr = log.ErrorWriter()
 	if err := cmd.Run(); err != nil {

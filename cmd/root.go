@@ -38,6 +38,7 @@ import (
 	"github.com/eng618/eng/cmd/doctor"
 	"github.com/eng618/eng/cmd/dotfiles"
 	"github.com/eng618/eng/cmd/files"
+	fmtcmd "github.com/eng618/eng/cmd/fmt"
 	"github.com/eng618/eng/cmd/git"
 	"github.com/eng618/eng/cmd/gitlab"
 	"github.com/eng618/eng/cmd/gpg"
@@ -116,7 +117,11 @@ func ExecuteContext(ctx context.Context) {
 	}
 
 	telemetry.TrackCommand(targetCmd, targetArgs, duration, err)
-	telemetry.Drain(400 * time.Millisecond)
+	// A fast send stays quiet. The spinner appears only when the exit wait
+	// runs long enough to look stuck (retry or timeout).
+	ui.RunWithDelayedSpinner("Sending telemetry...", 400*time.Millisecond, func() {
+		telemetry.Drain(telemetry.ShutdownTimeout)
+	})
 
 	// npm-style update notice (stderr, cached, almost silent).
 	updatecheck.NotifyIfAvailable(invokedCommandName(targetCmd))
@@ -162,6 +167,7 @@ func init() {
 	// Subcommands & Group Assignment
 	asdf.AsdfCmd.GroupID = "devtools"
 	codemod.CodemodCmd.GroupID = "devtools"
+	fmtcmd.FmtCmd.GroupID = "devtools"
 	git.GitCmd.GroupID = "devtools"
 	gitlab.GitLabCmd.GroupID = "devtools"
 	gpg.GPGCmd.GroupID = "devtools"
@@ -202,6 +208,7 @@ func init() {
 	rootCmd.AddCommand(doctor.DoctorCmd)
 	rootCmd.AddCommand(dotfiles.DotfilesCmd)
 	rootCmd.AddCommand(files.FilesCmd)
+	rootCmd.AddCommand(fmtcmd.FmtCmd)
 	rootCmd.AddCommand(gitlab.GitLabCmd)
 	rootCmd.AddCommand(git.GitCmd)
 	rootCmd.AddCommand(gpg.GPGCmd)
