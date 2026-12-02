@@ -1,5 +1,15 @@
 <a name="unreleased"></a>
 
+## [1.66.4](https://github.com/eng618/eng/compare/v1.66.3...v1.66.4) (2026-12-02)
+
+
+### Build System
+
+* **deps:** Bump github.com/sergi/go-diff from 1.4.0 to 1.4.5 ([#213](https://github.com/eng618/eng/issues/213)) ([d2f26b2](https://github.com/eng618/eng/commit/d2f26b2250031dc7a6cad13f1f970fef27f46b06))
+* **deps:** Bump github.com/spf13/pflag from 1.0.10 to 1.1.0 ([#212](https://github.com/eng618/eng/issues/212)) ([b50b560](https://github.com/eng618/eng/commit/b50b560b1097b1998d7d6765c6648f99f83fa97e))
+* **deps:** Bump golang.org/x/sync from 0.24.0 to 0.25.0 ([#210](https://github.com/eng618/eng/issues/210)) ([fb2cd92](https://github.com/eng618/eng/commit/fb2cd9220cded19537770b09e109ef444a1e94cb))
+* **deps:** Bump golang.org/x/term from 0.47.0 to 0.48.0 ([#211](https://github.com/eng618/eng/issues/211)) ([f32b69c](https://github.com/eng618/eng/commit/f32b69c3500d213013c37eb4d589abcbb99a5802))
+
 ## [1.66.3](https://github.com/eng618/eng/compare/v1.66.2...v1.66.3) (2026-11-10)
 
 
