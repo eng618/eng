@@ -473,6 +473,7 @@ func extractTarGz(tarGzPath, destDir string) error {
 	defer gzr.Close()
 
 	tr := tar.NewReader(gzr)
+	cleanDest := filepath.Clean(destDir)
 	for {
 		header, err := tr.Next()
 		if err == io.EOF {
@@ -482,11 +483,17 @@ func extractTarGz(tarGzPath, destDir string) error {
 			return err
 		}
 
-		// Security check: Zip Slip vulnerability prevention
-		target := filepath.Join(destDir, filepath.Clean(header.Name))
-		if !strings.HasPrefix(target, filepath.Clean(destDir)+string(os.PathSeparator)) {
-			continue // Skip paths that try to escape the destination directory
+		// Security check: Zip Slip vulnerability prevention.
+		// Reject archive entries whose cleaned path escapes destDir.
+		cleanName := filepath.Clean(header.Name)
+		if strings.HasPrefix(cleanName, "..") || filepath.IsAbs(cleanName) {
+			continue
 		}
+		target := filepath.Join(destDir, cleanName)
+		if target != cleanDest && !strings.HasPrefix(target, cleanDest+string(os.PathSeparator)) {
+			continue
+		}
+
 		switch header.Typeflag {
 		case tar.TypeDir:
 			if err := os.MkdirAll(target, 0o755); err != nil {
@@ -513,30 +520,29 @@ func extractTarGz(tarGzPath, destDir string) error {
 			if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 				return err
 			}
-			// Security check: ensure symlink target doesn't escape destination directory
-			if err := sanitizeSymlinkPath(header.Linkname); err != nil {
+			// Security check: ensure symlink target doesn't escape destination directory.
+			if filepath.IsAbs(header.Linkname) {
+				continue
+			}
+			hasTraversal := false
+			for _, part := range strings.Split(filepath.ToSlash(header.Linkname), "/") {
+				if part == ".." {
+					hasTraversal = true
+					break
+				}
+			}
+			if hasTraversal {
+				continue
+			}
+			// Resolve where the symlink points to and confirm containment within destDir.
+			linkDest := filepath.Clean(filepath.Join(filepath.Dir(target), header.Linkname))
+			if linkDest != cleanDest && !strings.HasPrefix(linkDest, cleanDest+string(os.PathSeparator)) {
 				continue
 			}
 			_ = os.Remove(target)
 			_ = os.Symlink(header.Linkname, target)
 		}
 	}
-	return nil
-}
-
-func sanitizeSymlinkPath(linkName string) error {
-	if filepath.IsAbs(linkName) {
-		return fmt.Errorf("absolute symlink targets are not allowed: %s", linkName)
-	}
-
-	// Strictly disallow any parent directory traversal in symlink targets
-	// to prevent Zip Slip and escaping the extraction root.
-	for _, part := range strings.Split(filepath.ToSlash(linkName), "/") {
-		if part == ".." {
-			return fmt.Errorf("symlink target contains directory traversal: %s", linkName)
-		}
-	}
-
 	return nil
 }
 
