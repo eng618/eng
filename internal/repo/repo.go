@@ -86,7 +86,7 @@ func PullLatestCodeWithOptions(ctx context.Context, repoPath string, force bool)
 			log.Warn("Removed stale git lock(s) in %s, retrying pull...", repoPath)
 			outStr, err = runPull()
 		} else if cleanErr != nil {
-			return fmt.Errorf("git pull blocked by another git process (%s): %w\n%s", cleanErr, err, outStr)
+			return fmt.Errorf("git pull blocked by another git process (%w): %w\n%s", cleanErr, err, outStr)
 		}
 	}
 	if err != nil {
@@ -393,7 +393,7 @@ func fetchAllPruneWithForce(ctx context.Context, repoPath string, force bool) er
 			log.Warn("Removed stale git lock(s) in %s, retrying fetch...", repoPath)
 			outStr, err = run()
 		} else if cleanErr != nil {
-			return fmt.Errorf("git fetch blocked by another git process (%s): %w\n%s", cleanErr, err, outStr)
+			return fmt.Errorf("git fetch blocked by another git process (%w): %w\n%s", cleanErr, err, outStr)
 		}
 	}
 	if err != nil {

@@ -224,7 +224,7 @@ func (m Model) popAndRunNextAction() (Model, tea.Cmd) {
 	pr, pw := io.Pipe()
 
 	// The budget intentionally exceeds repo's 2m git timeout so an inner git
-	// command times out first and exits cleanly. Cancelling this outer context
+	// command times out first and exits cleanly. Canceling this outer context
 	// SIGKILLs git mid-operation and leaves *.lock files behind, so it only
 	// happens on explicit quit, never on a timer firing mid-fetch.
 	ctx, cancel := context.WithTimeout(context.Background(), actionTimeout(item.Action))
@@ -237,7 +237,7 @@ func (m Model) popAndRunNextAction() (Model, tea.Cmd) {
 }
 
 // actionTimeout returns how long one repo action may run before its context
-// is cancelled. Fetch/pull/sync exceed repo's 2m git timeout so slow networks
+// is canceled. Fetch/pull/sync exceed repo's 2m git timeout so slow networks
 // fail inside git (clean exit, locks released) rather than via an outer
 // SIGKILL. Clone gets the full clone budget; local open stays short.
 func actionTimeout(action string) time.Duration {

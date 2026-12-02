@@ -51,9 +51,9 @@ func isQuitCmd(cmd tea.Cmd) bool {
 }
 
 func TestQuitDuringActionIsGraceful(t *testing.T) {
-	cancelled := false
+	canceled := false
 	m := actionTestModel(t)
-	m.actionCancel = context.CancelFunc(func() { cancelled = true })
+	m.actionCancel = context.CancelFunc(func() { canceled = true })
 	m.actionQueue = []ActionItem{{Action: "f", RepoName: "x", FullPath: "/tmp/x"}}
 
 	// q must not quit immediately: it drops the queue and waits for the
@@ -69,7 +69,7 @@ func TestQuitDuringActionIsGraceful(t *testing.T) {
 	if len(m.actionQueue) != 0 {
 		t.Error("Expected remaining queue to be dropped on graceful quit")
 	}
-	if cancelled {
+	if canceled {
 		t.Error("q must let the running operation finish cleanly, not cancel it")
 	}
 
@@ -82,9 +82,9 @@ func TestQuitDuringActionIsGraceful(t *testing.T) {
 }
 
 func TestCtrlCDuringActionCancelsThenQuits(t *testing.T) {
-	cancelled := false
+	canceled := false
 	m := actionTestModel(t)
-	m.actionCancel = context.CancelFunc(func() { cancelled = true })
+	m.actionCancel = context.CancelFunc(func() { canceled = true })
 	m.actionQueue = []ActionItem{{Action: "f", RepoName: "x", FullPath: "/tmp/x"}}
 
 	// First ctrl+c cancels the running git op but waits for lock release.
@@ -93,7 +93,7 @@ func TestCtrlCDuringActionCancelsThenQuits(t *testing.T) {
 	if isQuitCmd(cmd) {
 		t.Error("First ctrl+c during action must wait for git to exit, not quit immediately")
 	}
-	if !cancelled {
+	if !canceled {
 		t.Error("Expected first ctrl+c to cancel the running git operation")
 	}
 	if !m.actionQuitRequested {

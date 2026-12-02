@@ -66,9 +66,9 @@ func fetchLatestRelease(ctx context.Context, apiURL, latestPageURL string) (Rele
 		fbErr = ErrNoRelease
 	}
 	if errors.Is(apiErr, ErrNoRelease) {
-		return Release{}, fmt.Errorf("github API reported no release (releases page: %v)", fbErr)
+		return Release{}, fmt.Errorf("github API reported no release (releases page: %w)", fbErr)
 	}
-	return Release{}, fmt.Errorf("%w (releases page: %v)", apiErr, fbErr)
+	return Release{}, fmt.Errorf("%w (releases page: %w)", apiErr, fbErr)
 }
 
 func fetchLatestFromAPI(ctx context.Context, apiURL string) (Release, error) {
