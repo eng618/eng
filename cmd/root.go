@@ -60,6 +60,7 @@ import (
 	"github.com/eng618/eng/internal/telemetry"
 	"github.com/eng618/eng/internal/ui"
 	"github.com/eng618/eng/internal/ui/theme"
+	tui "github.com/eng618/eng/internal/ui/tui"
 	"github.com/eng618/eng/internal/updatecheck"
 	appversion "github.com/eng618/eng/internal/version"
 )
@@ -149,6 +150,21 @@ func init() {
 
 	// Set the version string for the root command's --version flag
 	rootCmd.Version = appversion.Version
+
+	// When invoked with no subcommand on a TTY, open the interactive command
+	// browser instead of printing help. Non-TTY or flag-only invocations fall
+	// back to help so scripting and completion keep working.
+	rootCmd.RunE = func(cmd *cobra.Command, args []string) error {
+		if len(args) > 0 {
+			// Flags were consumed but no subcommand matched: show help.
+			return cmd.Help()
+		}
+		if !ui.IsTerminal(os.Stdin) || !ui.IsTerminal(os.Stdout) {
+			return cmd.Help()
+		}
+		commands := buildCommandTree(GetRootCommand())
+		return tui.Run(commands)
+	}
 
 	// Persistent flags
 	rootCmd.PersistentFlags().StringVar(&cfgFile, "config", "", "config file (default is $HOME/.eng.yaml)")
