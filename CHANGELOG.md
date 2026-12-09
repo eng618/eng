@@ -1,5 +1,12 @@
 <a name="unreleased"></a>
 
+## [1.66.5](https://github.com/eng618/eng/compare/v1.66.4...v1.66.5) (2026-12-02)
+
+
+### Code Refactoring
+
+* Extract openURL to internal/browser package ([#186](https://github.com/eng618/eng/issues/186)) ([dc6b242](https://github.com/eng618/eng/commit/dc6b242eebde7133d08941d40131cd347319b10e))
+
 ## [1.66.4](https://github.com/eng618/eng/compare/v1.66.3...v1.66.4) (2026-12-02)
 
 
