@@ -14,8 +14,10 @@ import (
 	"github.com/eng618/eng/internal/ui"
 )
 
-var execCommand = execx.Command
-var lookPath = execx.LookPath
+var (
+	execCommand = execx.Command
+	lookPath    = execx.LookPath
+)
 
 // IsDockerAvailable checks if the docker CLI is present and the daemon responds.
 func IsDockerAvailable() bool {
@@ -245,9 +247,7 @@ func runPruneCmd(cmdName string, args ...string) (int64, string, error) {
 	return freedBytes, output, nil
 }
 
-var (
-	reclaimedRe = regexp.MustCompile(`(?i)(?:Total reclaimed space|Total):\s*([\d\.]+)\s*([KMGT]?B)`)
-)
+var reclaimedRe = regexp.MustCompile(`(?i)(?:Total reclaimed space|Total):\s*([\d\.]+)\s*([KMGT]?B)`)
 
 // ParseReclaimedBytes extracts the byte count from docker prune output.
 func ParseReclaimedBytes(output string) int64 {

@@ -95,6 +95,9 @@ func (r *Report) RenderSummaryTable() string {
 		freedCol := cellFreedStyle.Render(freedStr)
 
 		rows = append(rows, fmt.Sprintf("%s %-14s %s", opCol, statusText, freedCol))
+		if item.Status == StatusFailed && item.Message != "" {
+			rows = append(rows, "    "+item.Message)
+		}
 	}
 
 	rows = append(rows, strings.Repeat("─", 78))
@@ -108,7 +111,10 @@ func (r *Report) RenderSummaryTable() string {
 		Bold(true).
 		Foreground(theme.Primary)
 
-	rows = append(rows, fmt.Sprintf("  %s %s", totalStyle.Render("Total Disk Space Reclaimed:"), totalStyle.Render(totalFormatted)))
+	rows = append(
+		rows,
+		fmt.Sprintf("  %s %s", totalStyle.Render("Total Disk Space Reclaimed:"), totalStyle.Render(totalFormatted)),
+	)
 
 	box := lipgloss.NewStyle().
 		Border(lipgloss.RoundedBorder()).
@@ -133,15 +139,17 @@ type DockerCleanOptions struct {
 
 // SystemCleanOptions holds configuration options for full host cleanup.
 type SystemCleanOptions struct {
-	Docker         bool
-	DockerOpts     DockerCleanOptions
-	Journal        bool
-	JournalSize    string
-	Packages       bool
-	Asdf           bool
-	Brew           bool
-	DryRun         bool
-	Verbose        bool
-	AutoApprove    bool
-	CleanupTimeout int
+	Scan, DevCaches bool
+	Only            []string
+	Docker          bool
+	DockerOpts      DockerCleanOptions
+	Journal         bool
+	JournalSize     string
+	Packages        bool
+	Asdf            bool
+	Brew            bool
+	DryRun          bool
+	Verbose         bool
+	AutoApprove     bool
+	CleanupTimeout  int
 }

@@ -36,6 +36,7 @@
 - Keep code organized by feature: new command → `cmd/<feature>/<feature>.go` + `init()` subcommand registration + `root.go` wiring. Shared logic → `internal/<domain>/` with a `doc.go` package overview.
 - Document as you go: user-facing behavior goes in command `Long`/`Example` strings (which feed generated docs), not in code comments.
 - Commits use Conventional Commits (`feat(git): …`) — releases are cut by `release-please` from them; there are no `task release`/`task changelog` targets.
+- When completing a feature or a substantial change that could stand alone as a commit, include a suggested Conventional Commit message in the final summary.
 
 ## Testing conventions
 

@@ -4,15 +4,31 @@ Clean and reclaim host system storage across OS and developer tools
 
 ### Synopsis
 
-Orchestrates cross-platform system maintenance across macOS, Ubuntu, Fedora, and Debian/Raspberry Pi.
+Select system maintenance, developer caches, Docker pruning and macOS cleanup.
+New caches start unchecked. Plain --yes keeps the existing system, Homebrew,
+asdf and Docker defaults. A prompt timeout cancels cleanup.
 
-Cleans package manager caches (APT/DNF/Brew), vacuums systemd journal logs, prunes Docker container and image layers, and cleans outdated asdf tool versions.
+--dev-caches limits selection to routine caches (npx, go-build, golangci-lint,
+dart, bun, pnpm, uv). --only accepts these IDs plus npm, go-modules, pip and
+xcode-derived-data. Full clears can require downloads or rebuilds.
 
-Use the --dry-run (-n) flag to preview operations without modifying system data.
-Use the --yes (-y) flag to run all available cleanup operations without prompting.
+--scan includes report-only storage. --dry-run previews available operations.
+Both skip prompts and cleanup. Sizes may overlap and pruning may free less.
 
 ```
 eng clean [flags]
+```
+
+### Examples
+
+```
+  eng clean
+  eng clean --scan
+  eng clean --dry-run
+  eng clean --dev-caches
+  eng clean --dev-caches -y
+  eng clean --only npx,go-build
+  eng clean --only go-modules -y
 ```
 
 ### Options
@@ -22,14 +38,17 @@ eng clean [flags]
       --asdf[=true|false]         Clean outdated asdf tool versions (default true)
       --brew[=true|false]         Clean Homebrew caches (default true)
       --cleanup-timeout int       Timeout in seconds for interactive prompt (default 60)
+      --dev-caches[=true|false]   Limit cleanup to routine developer caches
       --docker[=true|false]       Include Docker container & image cleanup (default true)
   -n, --dry-run[=true|false]      Preview operations without modifying the system
   -h, --help[=true|false]         help for clean
       --journal[=true|false]      Vacuum systemd journal logs (default true)
       --journal-size string       Target size for systemd journal vacuuming (default "500M")
       --older-than string         Filter age for unused Docker images (e.g. 168h) (default "168h")
+      --only strings              Limit cleanup to comma-separated cache IDs
       --packages[=true|false]     Clean OS package manager caches (APT/DNF) (default true)
-  -y, --yes[=true|false]          Auto-approve all cleanup operations without prompting
+      --scan[=true|false]         Show a read-only storage inventory
+  -y, --yes[=true|false]          Approve defaults or the specified cache selection without prompting
 ```
 
 ### Options inherited from parent commands

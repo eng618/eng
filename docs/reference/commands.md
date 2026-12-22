@@ -356,6 +356,32 @@ Workstation setup for macOS and Linux, including developer setup automation.
 | `eng clean`              | Clean host storage (docker, journals, caches)                                       |
 | `eng sysinfo`            | Show system diagnostics: CPU, memory, disk, network (table, json, yaml)             |
 
+### Workstation maintenance
+
+Use `eng clean --scan` to compare cache sizes with report-only storage such as
+Swift toolchains, simulator devices, Xcode archives and application caches.
+`eng clean --dry-run` lists available operations. Both skip prompts and cleanup.
+Stored sizes count file lengths and can overlap. Docker reports engine-wide
+estimates, which can exceed what the selected age filter frees. Pruning has
+an unknown yield until it runs. The summary uses measured size changes where
+available and Docker's own reclaimed totals.
+
+Run `eng clean` to review selections. A timeout cancels the prompt. Plain
+`eng clean -y` keeps the existing system, Homebrew, asdf and Docker defaults.
+Use either cache selection mode to exclude those defaults.
+
+- `eng clean --dev-caches` selects routine maintenance. It clears npx, Go build
+  and test data, and golangci-lint caches, then prunes unused or stale packages
+  with Dart, Bun, pnpm and uv. Add `-y` to skip the prompt.
+- `eng clean --only npx,go-build` limits the list to named caches. Routine IDs
+  are `npx`, `go-build`, `golangci-lint`, `dart`, `bun`, `pnpm` and `uv`.
+  Additional IDs are `npm`, `go-modules`, `pip` and `xcode-derived-data` (macOS).
+  These can require fresh downloads or rebuilds. For example,
+  `eng clean --only go-modules -y` removes the downloaded Go module cache.
+
+Unsupported tools are reported during discovery. Review the summary after a
+failure. Independent operations continue and the command exits unsuccessfully.
+
 ### sysinfo Flags
 
 - `--output <format>` / `-o` — Output format: table, json, or yaml (default: table)

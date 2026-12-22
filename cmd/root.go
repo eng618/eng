@@ -103,7 +103,11 @@ func ExecuteContext(ctx context.Context) {
 	// Kick off the background update check before the command runs so the
 	// network fetch overlaps command execution. Served from cache + silent
 	// on failure, it never delays or breaks the invocation.
-	updatecheck.RefreshAsync()
+	cobra.OnInitialize(func() {
+		if !clean.ReadOnly() {
+			updatecheck.RefreshAsync()
+		}
+	})
 
 	startTime := time.Now()
 	err := rootCmd.ExecuteContext(ctx)
@@ -116,15 +120,17 @@ func ExecuteContext(ctx context.Context) {
 		targetArgs = os.Args[1:]
 	}
 
-	telemetry.TrackCommand(targetCmd, targetArgs, duration, err)
-	// A fast send stays quiet. The spinner appears only when the exit wait
-	// runs long enough to look stuck (retry or timeout).
-	ui.RunWithDelayedSpinner("Sending telemetry...", 400*time.Millisecond, func() {
-		telemetry.Drain(telemetry.ShutdownTimeout)
-	})
+	if !clean.ReadOnly() {
+		telemetry.TrackCommand(targetCmd, targetArgs, duration, err)
+		// A fast send stays quiet. The spinner appears only when the exit wait
+		// runs long enough to look stuck (retry or timeout).
+		ui.RunWithDelayedSpinner("Sending telemetry...", 400*time.Millisecond, func() {
+			telemetry.Drain(telemetry.ShutdownTimeout)
+		})
 
-	// npm-style update notice (stderr, cached, almost silent).
-	updatecheck.NotifyIfAvailable(invokedCommandName(targetCmd))
+		// npm-style update notice (stderr, cached, almost silent).
+		updatecheck.NotifyIfAvailable(invokedCommandName(targetCmd))
+	}
 
 	if err != nil {
 		theme.HandleError(err)
@@ -226,6 +232,10 @@ func init() {
 
 // initConfig reads in config file and ENV variables if set.
 func initConfig() {
+	// Previews must not create or migrate configuration or start onboarding.
+	if clean.ReadOnly() {
+		return
+	}
 	// Completion output (generated scripts and __complete candidates) is
 	// consumed from stdout, so route all log output to stderr to keep it clean.
 	if completionOutputRequested(os.Args) {

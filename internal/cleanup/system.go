@@ -1,10 +1,12 @@
 package cleanup
 
 import (
-	"bytes"
+	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
 	"time"
 
 	"github.com/dustin/go-humanize"
@@ -14,27 +16,26 @@ import (
 	"github.com/eng618/eng/internal/paths"
 	"github.com/eng618/eng/internal/sysinfo"
 	"github.com/eng618/eng/internal/ui"
-	"github.com/eng618/eng/internal/ui/theme"
 )
 
-var detectDistro = sysinfo.Detect
-var userHomeDir = paths.UserHomeDir
+var (
+	detectDistro = sysinfo.Detect
+	userHomeDir  = paths.UserHomeDir
+)
 
-// MultiSelectPrompt asks the user to pick cleanup operations. Wired by the
-// command layer (cmd/compose and cmd/clean inits) so this package never
-// imports presentation code for prompting; tests override it per-case.
-// Defaults fail loudly instead of hanging on stdin.
-var MultiSelectPrompt = func(string, []string, []string) ([]string, error) {
-	return nil, fmt.Errorf("MultiSelectPrompt not wired: command layer must assign it")
-}
+// MultiSelectPrompt is wired by cmd/clean.
+var MultiSelectPrompt func(string, []string, []string, time.Duration) ([]string, error)
 
 // CleanupTask represents a discrete maintenance task.
 type CleanupTask struct {
-	ID          string
-	Label       string
-	Category    string
-	Execute     func(opts SystemCleanOptions) (int64, string, error)
-	IsAvailable func() bool
+	path           string
+	size, estimate int64
+	optional, full bool
+	ID             string
+	Label          string
+	Category       string
+	Execute        func(opts SystemCleanOptions) (int64, string, error)
+	IsAvailable    func() bool
 }
 
 // RunSystemCleanup orchestrates full host maintenance across OS types.
@@ -44,20 +45,68 @@ func RunSystemCleanup(opts SystemCleanOptions) (*Report, error) {
 
 	log.Verbose(opts.Verbose, "System detected: %s (OS: %s, ID: %s)", distro.PrettyName, distro.RawOS, distro.ID)
 
-	tasks := buildAvailableTasks(distro, opts)
-	if len(tasks) == 0 {
-		theme.WarningMessage("No cleanup tasks available for this system configuration.")
+	if opts.DevCaches && opts.Only != nil {
+		return report, fmt.Errorf("--dev-caches and --only are mutually exclusive")
+	}
+	if opts.Only != nil && len(opts.Only) == 0 {
+		return report, fmt.Errorf("--only requires a cache ID")
+	}
+	scoped := opts.DevCaches || len(opts.Only) > 0
+	var tasks []CleanupTask
+	if !scoped {
+		tasks = buildAvailableTasks(distro, opts)
+	}
+	if scoped || !opts.AutoApprove || opts.DryRun || opts.Scan {
+		dev, err := developerTasks(opts, distro.RawOS)
+		if err != nil {
+			return report, err
+		}
+		tasks = append(tasks, dev...)
+	}
+	if !scoped && opts.Docker && IsDockerAvailable() {
+		tasks = append(tasks, CleanupTask{ID: "docker", Label: "Docker images and build cache", Category: "Containers"})
+	}
+	if !opts.AutoApprove || opts.Scan || opts.DryRun {
+		var wg sync.WaitGroup
+		for i := range tasks {
+			wg.Go(tasks[i].measure)
+		}
+		wg.Wait()
+	}
+	if opts.Scan || opts.DryRun {
+		showInventory("Cleanup candidates", tasks)
+		if opts.Scan {
+			showInformation(distro.RawOS, tasks)
+		}
 		return report, nil
 	}
-
-	selectedTasks := selectTasksToRun(tasks, opts)
+	if len(opts.Only) > 0 {
+		for _, id := range opts.Only {
+			if !slices.ContainsFunc(tasks, func(t CleanupTask) bool { return t.ID == id }) {
+				return report, fmt.Errorf("requested cache %q unavailable", id)
+			}
+		}
+	}
+	if len(tasks) == 0 {
+		log.Message("No cleanup operations available.")
+		return report, nil
+	}
+	selectedTasks, err := selectTasksToRun(tasks, opts)
+	if err != nil {
+		return report, err
+	}
 	if len(selectedTasks) == 0 {
 		log.Message("No cleanup operations selected.")
 		return report, nil
 	}
+	return executeTasks(selectedTasks, opts)
+}
 
+func executeTasks(selectedTasks []CleanupTask, opts SystemCleanOptions) (*Report, error) {
+	report := &Report{}
 	var multiSpinner *ui.MultiSpinner
-	if !ui.DisableProgress && !opts.DryRun {
+	if !ui.DisableProgress &&
+		!slices.ContainsFunc(selectedTasks, func(t CleanupTask) bool { return t.ID == "docker" }) {
 		multiSpinner, _ = ui.NewMultiSpinner()
 		defer func() {
 			if multiSpinner != nil {
@@ -67,22 +116,32 @@ func RunSystemCleanup(opts SystemCleanOptions) (*Report, error) {
 	}
 
 	for _, task := range selectedTasks {
-		if opts.DryRun {
-			report.Add(ItemResult{
-				Name:        task.Label,
-				Category:    task.Category,
-				Status:      StatusSuccess,
-				ReclaimText: "Simulated",
-			})
+		if task.ID == "docker" {
+			result, err := RunDockerCleanup(opts.DockerOpts)
+			if err != nil {
+				report.Add(ItemResult{Name: task.Label, Status: StatusFailed, Message: err.Error()})
+			}
+			if result != nil {
+				for _, item := range result.Items {
+					report.Add(item)
+				}
+			}
 			continue
 		}
-
+		before := directorySize(task.path)
 		var sp ui.ProgressSpinner
 		if multiSpinner != nil {
 			sp = multiSpinner.AddSpinner(fmt.Sprintf("Running %s...", task.Label))
 		}
 
 		freedBytes, outputMsg, err := task.Execute(opts)
+		measured := ""
+		if before >= 0 {
+			if after := directorySize(task.path); after >= 0 {
+				freedBytes = max(0, before-after)
+				measured = sizeText(freedBytes)
+			}
+		}
 		if err != nil {
 			if sp != nil {
 				sp.Fail(fmt.Sprintf("%s failed: %v", task.Label, err))
@@ -106,24 +165,20 @@ func RunSystemCleanup(opts SystemCleanOptions) (*Report, error) {
 				sp.Success(fmt.Sprintf("%s (%s)", task.Label, freedStr))
 			}
 			report.Add(ItemResult{
-				Name:       task.Label,
-				Category:   task.Category,
-				Status:     StatusSuccess,
-				FreedBytes: freedBytes,
+				Name:        task.Label,
+				Category:    task.Category,
+				Status:      StatusSuccess,
+				FreedBytes:  freedBytes,
+				ReclaimText: measured,
 			})
 		}
 	}
 
-	// If Docker was selected, run Docker pruning and merge into report
-	if opts.Docker && IsDockerAvailable() {
-		dockerReport, err := RunDockerCleanup(opts.DockerOpts)
-		if err == nil && dockerReport != nil {
-			for _, item := range dockerReport.Items {
-				report.Add(item)
-			}
+	for _, item := range report.Items {
+		if item.Status == StatusFailed {
+			return report, fmt.Errorf("one or more cleanup operations failed")
 		}
 	}
-
 	return report, nil
 }
 
@@ -134,36 +189,34 @@ func buildAvailableTasks(distro sysinfo.DistroInfo, opts SystemCleanOptions) []C
 	if opts.Packages {
 		if distro.IsDebianUbuntu() || distro.IsRaspberryPi() {
 			tasks = append(tasks, CleanupTask{
-				ID:       "apt-cleanup",
+				path: "/var/cache/apt/archives", ID: "apt-cleanup",
 				Label:    "APT Package Cache & Autoremove",
-				Category: "system",
+				Category: "System",
 				IsAvailable: func() bool {
 					_, err := lookPath("apt-get")
 					return err == nil
 				},
 				Execute: func(_ SystemCleanOptions) (int64, string, error) {
 					cmd := execCommand("sudo", "apt-get", "autoremove", "--purge", "-y")
-					_ = cmd.Run()
+					err := cmd.Run()
 					cmdClean := execCommand("sudo", "apt-get", "autoclean", "-y")
-					_ = cmdClean.Run()
-					return 0, "cleaned", nil
+					return 0, "", errors.Join(err, cmdClean.Run())
 				},
 			})
 		} else if distro.IsFedora() {
 			tasks = append(tasks, CleanupTask{
-				ID:       "dnf-cleanup",
+				path: "/var/cache/dnf", ID: "dnf-cleanup",
 				Label:    "DNF Package Cache & Autoremove",
-				Category: "system",
+				Category: "System",
 				IsAvailable: func() bool {
 					_, err := lookPath("dnf")
 					return err == nil
 				},
 				Execute: func(_ SystemCleanOptions) (int64, string, error) {
 					cmd := execCommand("sudo", "dnf", "autoremove", "-y")
-					_ = cmd.Run()
+					err := cmd.Run()
 					cmdClean := execCommand("sudo", "dnf", "clean", "all")
-					_ = cmdClean.Run()
-					return 0, "cleaned", nil
+					return 0, "", errors.Join(err, cmdClean.Run())
 				},
 			})
 		}
@@ -172,9 +225,9 @@ func buildAvailableTasks(distro sysinfo.DistroInfo, opts SystemCleanOptions) []C
 	// 2. Systemd Journal Vacuuming
 	if opts.Journal {
 		tasks = append(tasks, CleanupTask{
-			ID:       "journal-vacuum",
+			path: "/var/log/journal", ID: "journal-vacuum",
 			Label:    "Systemd Journal Log Vacuum",
-			Category: "system",
+			Category: "System",
 			IsAvailable: func() bool {
 				_, err := lookPath("journalctl")
 				return err == nil
@@ -185,13 +238,7 @@ func buildAvailableTasks(distro sysinfo.DistroInfo, opts SystemCleanOptions) []C
 					size = "500M"
 				}
 				cmd := execCommand("sudo", "journalctl", fmt.Sprintf("--vacuum-size=%s", size))
-				var outBuf bytes.Buffer
-				cmd.Stdout = &outBuf
-				if err := cmd.Run(); err != nil {
-					return 0, "", fmt.Errorf("journalctl vacuum failed: %w", err)
-				}
-				freedBytes := ParseReclaimedBytes(outBuf.String())
-				return freedBytes, "", nil
+				return 0, "", cmd.Run()
 			},
 		})
 	}
@@ -201,28 +248,13 @@ func buildAvailableTasks(distro sysinfo.DistroInfo, opts SystemCleanOptions) []C
 		tasks = append(tasks, CleanupTask{
 			ID:       "brew-cleanup",
 			Label:    "Homebrew Cache & Outdated Downloads",
-			Category: "brew",
+			Category: "System",
 			IsAvailable: func() bool {
 				_, err := lookPath("brew")
 				return err == nil
 			},
 			Execute: func(_ SystemCleanOptions) (int64, string, error) {
-				home, _ := userHomeDir()
-				brewCache := filepath.Join(home, "Library", "Caches", "Homebrew")
-				if _, err := os.Stat(brewCache); os.IsNotExist(err) {
-					brewCache = filepath.Join(home, ".cache", "Homebrew")
-				}
-				sizeBefore := asdf.CalculateDirSize(brewCache)
-
-				cmd := execCommand("brew", "cleanup", "-s")
-				_ = cmd.Run()
-
-				sizeAfter := asdf.CalculateDirSize(brewCache)
-				freed := sizeBefore - sizeAfter
-				if freed < 0 {
-					freed = 0
-				}
-				return freed, "", nil
+				return 0, "", execCommand("brew", "cleanup", "-s").Run()
 			},
 		})
 	}
@@ -232,7 +264,7 @@ func buildAvailableTasks(distro sysinfo.DistroInfo, opts SystemCleanOptions) []C
 		tasks = append(tasks, CleanupTask{
 			ID:       "asdf-cleanup",
 			Label:    "Asdf Version Manager Old Versions",
-			Category: "asdf",
+			Category: "System",
 			IsAvailable: func() bool {
 				_, err := lookPath("asdf")
 				return err == nil
@@ -245,11 +277,11 @@ func buildAvailableTasks(distro sysinfo.DistroInfo, opts SystemCleanOptions) []C
 				listCmd := execCommand("asdf", "list")
 				out, err := listCmd.Output()
 				if err != nil {
-					return 0, "no installed tools", nil
+					return 0, "", err
 				}
-				installed, err := asdf.ParseASDFListOutput(string(out))
+				installed, err := asdf.ParseASDFListOutput(inactiveVersions(string(out)))
 				if err != nil || len(installed) == 0 {
-					return 0, "no installed tools", nil
+					return 0, "", err
 				}
 				asdfDir := asdf.GetASDFDataDir(home)
 				searchRoots := []string{filepath.Join(home, ".tool-versions"), filepath.Join(home, "Development")}
@@ -257,14 +289,17 @@ func buildAvailableTasks(distro sysinfo.DistroInfo, opts SystemCleanOptions) []C
 				protected, _, _ := asdf.ParseAndMergeToolVersions(discoveredFiles)
 				removable := asdf.FilterRemovableVersions(installed, protected, "", asdfDir)
 
+				var failures error
 				var freedBytes int64
 				for _, target := range removable {
 					cmd := execCommand("asdf", "uninstall", target.Plugin, target.Version)
 					if err := cmd.Run(); err == nil {
 						freedBytes += target.SizeBytes
+					} else {
+						failures = errors.Join(failures, err)
 					}
 				}
-				return freedBytes, "", nil
+				return freedBytes, "", failures
 			},
 		})
 	}
@@ -272,52 +307,72 @@ func buildAvailableTasks(distro sysinfo.DistroInfo, opts SystemCleanOptions) []C
 	var available []CleanupTask
 	for _, t := range tasks {
 		if t.IsAvailable() {
+			switch t.ID {
+			case "brew-cleanup":
+				t.path, _ = probe("brew --cache")
+			case "asdf-cleanup":
+				if home, err := userHomeDir(); err == nil {
+					t.path = filepath.Join(asdf.GetASDFDataDir(home), "installs")
+				}
+			}
 			available = append(available, t)
 		}
 	}
 	return available
 }
 
-func selectTasksToRun(tasks []CleanupTask, opts SystemCleanOptions) []CleanupTask {
-	if opts.AutoApprove {
-		return tasks
+func inactiveVersions(list string) string {
+	var lines []string
+	for line := range strings.SplitSeq(list, "\n") {
+		if !strings.HasPrefix(strings.TrimSpace(line), "*") {
+			lines = append(lines, line)
+		}
 	}
+	return strings.Join(lines, "\n")
+}
 
+func selectTasksToRun(tasks []CleanupTask, opts SystemCleanOptions) ([]CleanupTask, error) {
+	var options, defaults []string
+	var selected []CleanupTask
+	byLabel := make(map[string]CleanupTask)
+	for _, group := range []string{"System", "Developer tools", "Containers", "macOS"} {
+		for _, t := range tasks {
+			if t.Category != group {
+				continue
+			}
+			label := fmt.Sprintf("[%s] %s (%s)", group, t.Label, sizeText(t.size))
+			options = append(options, label)
+			byLabel[label] = t
+			if !t.optional || opts.DevCaches || len(opts.Only) > 0 {
+				defaults = append(defaults, label)
+				selected = append(selected, t)
+			}
+		}
+	}
+	if opts.AutoApprove {
+		return selected, nil
+	}
 	timeout := opts.CleanupTimeout
 	if timeout <= 0 {
 		timeout = 30
 	}
-
-	resultCh := make(chan []CleanupTask, 1)
-
-	go func() {
-		var options []string
-		taskMap := make(map[string]CleanupTask)
-		for _, t := range tasks {
-			options = append(options, t.Label)
-			taskMap[t.Label] = t
-		}
-
-		selected, err := MultiSelectPrompt("Select cleanup operations to run:", options, options)
-		if err != nil {
-			resultCh <- nil
-			return
-		}
-
-		var chosen []CleanupTask
-		for _, s := range selected {
-			if t, ok := taskMap[s]; ok {
-				chosen = append(chosen, t)
-			}
-		}
-		resultCh <- chosen
-	}()
-
-	select {
-	case res := <-resultCh:
-		return res
-	case <-time.After(time.Duration(timeout) * time.Second):
-		log.Message("\nTimeout reached (%d seconds). Auto-selecting all available cleanup operations...", timeout)
-		return tasks
+	if MultiSelectPrompt == nil {
+		return nil, fmt.Errorf("cleanup prompt unavailable")
 	}
+	choices, err := MultiSelectPrompt(
+		"Select cleanup operations",
+		options,
+		defaults,
+		time.Duration(timeout)*time.Second,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("cleanup canceled: %w", err)
+	}
+	selected = nil
+	for _, label := range choices {
+		if t, ok := byLabel[label]; ok {
+			selected = append(selected, t)
+		}
+	}
+	return selected, nil
 }

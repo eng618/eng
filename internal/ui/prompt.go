@@ -2,6 +2,7 @@ package ui
 
 import (
 	"errors"
+	"time"
 
 	"github.com/charmbracelet/huh"
 
@@ -165,6 +166,15 @@ func SelectImpl(message string, options []string, defaultVal string) (string, er
 
 // MultiSelectImpl prompts the user to select multiple options from a list using the default theme.
 func MultiSelectImpl(message string, options, defaultSelected []string) ([]string, error) {
+	return MultiSelectWithTimeout(message, options, defaultSelected, 0)
+}
+
+// MultiSelectWithTimeout closes the form without accepting choices when time expires.
+func MultiSelectWithTimeout(
+	message string,
+	options, defaultSelected []string,
+	timeout time.Duration,
+) ([]string, error) {
 	var val []string
 
 	huhOptions := make([]huh.Option[string], len(options))
@@ -186,7 +196,7 @@ func MultiSelectImpl(message string, options, defaultSelected []string) ([]strin
 				Options(huhOptions...).
 				Value(&val),
 		),
-	).WithTheme(theme.EngTheme()).Run()
+	).WithTheme(theme.EngTheme()).WithTimeout(timeout).Run()
 	if err != nil {
 		if errors.Is(err, huh.ErrUserAborted) {
 			return nil, err

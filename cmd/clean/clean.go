@@ -14,6 +14,8 @@ import (
 )
 
 var (
+	scan, devCaches       bool
+	only                  []string
 	dockerFlagCleanSys    bool
 	allImagesFlagCleanSys bool
 	olderThanFlagCleanSys string
@@ -32,13 +34,28 @@ var CleanCmd = &cobra.Command{
 	Use:     "clean",
 	Aliases: []string{"cleanup", "prune", "c"},
 	Short:   "Clean and reclaim host system storage across OS and developer tools",
-	Long: `Orchestrates cross-platform system maintenance across macOS, Ubuntu, Fedora, and Debian/Raspberry Pi.
+	Args:    cobra.NoArgs,
+	Long: `Select system maintenance, developer caches, Docker pruning and macOS cleanup.
+New caches start unchecked. Plain --yes keeps the existing system, Homebrew,
+asdf and Docker defaults. A prompt timeout cancels cleanup.
 
-Cleans package manager caches (APT/DNF/Brew), vacuums systemd journal logs, prunes Docker container and image layers, and cleans outdated asdf tool versions.
+--dev-caches limits selection to routine caches (npx, go-build, golangci-lint,
+dart, bun, pnpm, uv). --only accepts these IDs plus npm, go-modules, pip and
+xcode-derived-data. Full clears can require downloads or rebuilds.
 
-Use the --dry-run (-n) flag to preview operations without modifying system data.
-Use the --yes (-y) flag to run all available cleanup operations without prompting.`,
+--scan includes report-only storage. --dry-run previews available operations.
+Both skip prompts and cleanup. Sizes may overlap and pruning may free less.`,
+	Example: `  eng clean
+  eng clean --scan
+  eng clean --dry-run
+  eng clean --dev-caches
+  eng clean --dev-caches -y
+  eng clean --only npx,go-build
+  eng clean --only go-modules -y`,
 	RunE: func(cmd *cobra.Command, _args []string) error {
+		if cmd.Flags().Changed("only") && len(only) == 0 {
+			return fmt.Errorf("--only requires a cache ID")
+		}
 		headerStyle := lipgloss.NewStyle().
 			Bold(true).
 			Foreground(theme.Primary).
@@ -50,6 +67,7 @@ Use the --yes (-y) flag to run all available cleanup operations without promptin
 		isVerbose := cmdutil.IsVerbose(cmd)
 
 		opts := cleanup.SystemCleanOptions{
+			Scan: scan, DevCaches: devCaches, Only: only,
 			Docker: dockerFlagCleanSys,
 			DockerOpts: cleanup.DockerCleanOptions{
 				All:        allImagesFlagCleanSys,
@@ -71,9 +89,6 @@ Use the --yes (-y) flag to run all available cleanup operations without promptin
 		}
 
 		report, err := cleanup.RunSystemCleanup(opts)
-		if err != nil {
-			return err
-		}
 
 		if report != nil {
 			summary := report.RenderSummaryTable()
@@ -82,20 +97,35 @@ Use the --yes (-y) flag to run all available cleanup operations without promptin
 			}
 		}
 
-		return nil
+		return err
 	},
 }
 
 func init() {
+	f := CleanCmd.Flags()
+	f.BoolVar(&scan, "scan", false, "Show a read-only storage inventory")
+	f.BoolVar(&devCaches, "dev-caches", false, "Limit cleanup to routine developer caches")
+	f.StringSliceVar(&only, "only", nil, "Limit cleanup to comma-separated cache IDs")
+	CleanCmd.MarkFlagsMutuallyExclusive("dev-caches", "only")
 	CleanCmd.Flags().BoolVar(&dockerFlagCleanSys, "docker", true, "Include Docker container & image cleanup")
-	CleanCmd.Flags().BoolVar(&allImagesFlagCleanSys, "all-images", false, "Prune all unused Docker images regardless of age")
-	CleanCmd.Flags().StringVar(&olderThanFlagCleanSys, "older-than", "168h", "Filter age for unused Docker images (e.g. 168h)")
+	CleanCmd.Flags().
+		BoolVar(&allImagesFlagCleanSys, "all-images", false, "Prune all unused Docker images regardless of age")
+	CleanCmd.Flags().
+		StringVar(&olderThanFlagCleanSys, "older-than", "168h", "Filter age for unused Docker images (e.g. 168h)")
 	CleanCmd.Flags().BoolVar(&journalFlagCleanSys, "journal", true, "Vacuum systemd journal logs")
-	CleanCmd.Flags().StringVar(&journalSizeCleanSys, "journal-size", "500M", "Target size for systemd journal vacuuming")
+	CleanCmd.Flags().
+		StringVar(&journalSizeCleanSys, "journal-size", "500M", "Target size for systemd journal vacuuming")
 	CleanCmd.Flags().BoolVar(&packagesFlagCleanSys, "packages", true, "Clean OS package manager caches (APT/DNF)")
 	CleanCmd.Flags().BoolVar(&asdfFlagCleanSys, "asdf", true, "Clean outdated asdf tool versions")
 	CleanCmd.Flags().BoolVar(&brewFlagCleanSys, "brew", true, "Clean Homebrew caches")
-	CleanCmd.Flags().BoolVarP(&dryRunFlagCleanSys, "dry-run", "n", false, "Preview operations without modifying the system")
-	CleanCmd.Flags().BoolVarP(&yesFlagCleanSys, "yes", "y", false, "Auto-approve all cleanup operations without prompting")
+	CleanCmd.Flags().
+		BoolVarP(&dryRunFlagCleanSys, "dry-run", "n", false, "Preview operations without modifying the system")
+	CleanCmd.Flags().
+		BoolVarP(&yesFlagCleanSys, "yes", "y", false, "Approve defaults or the specified cache selection without prompting")
 	CleanCmd.Flags().IntVar(&timeoutFlagCleanSys, "cleanup-timeout", 60, "Timeout in seconds for interactive prompt")
+}
+
+// ReadOnly reports whether the parsed cleanup flags request a nonmutating preview.
+func ReadOnly() bool {
+	return scan || dryRunFlagCleanSys
 }
