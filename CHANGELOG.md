@@ -1,5 +1,18 @@
 <a name="unreleased"></a>
 
+## [1.67.0](https://github.com/eng618/eng/compare/v1.66.5...v1.67.0) (2026-12-22)
+
+
+### Features
+
+* **clean:** Add developer cache cleanup and storage inventory ([a8082ec](https://github.com/eng618/eng/commit/a8082ec161fe9e6a6acb79b4bd77e58dbc24c3fa))
+* **project:** Add --yes flag for automatic tag conflict resolution ([2b3e65c](https://github.com/eng618/eng/commit/2b3e65c90834084c77a75fcaa05b72739582f75a))
+
+
+### Miscellaneous
+
+* Update Go dependencies ([8c16d2b](https://github.com/eng618/eng/commit/8c16d2bcf8a4641f00d93894a80c7bc09a07e0d5))
+
 ## [1.66.5](https://github.com/eng618/eng/compare/v1.66.4...v1.66.5) (2026-12-02)
 
 
