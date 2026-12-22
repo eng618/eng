@@ -14,7 +14,8 @@ Example:
   eng project sync                  # Sync all projects
   eng project sync -p MyProject     # Sync only the specified project
   eng project sync --dry-run        # Preview what would be synced
-  eng project sync --force          # Force overwrite tags on conflicts
+  eng project sync --force          # Force tag updates from the start
+  eng project sync --yes            # Automatically overwrite local tags on conflict
 
 ```
 eng project sync [flags]
@@ -23,18 +24,19 @@ eng project sync [flags]
 ### Options
 
 ```
-  -h, --help   help for sync
+  -h, --help[=true|false]   help for sync
+  -y, --yes[=true|false]    Retry tag conflicts with forced tag updates without prompting
 ```
 
 ### Options inherited from parent commands
 
 ```
-      --config string    config file (default is $HOME/.eng.yaml)
-      --dry-run          Perform a dry run without making actual changes
-      --force            Force overwrite tags on fetch conflicts (bypasses prompts)
-      --no-color         disable colored output (also respects NO_COLOR)
-  -p, --project string   Filter operations to a specific project
-  -v, --verbose          verbose output
+      --config string           config file (default is $HOME/.eng.yaml)
+      --dry-run[=true|false]    Perform a dry run without making actual changes
+      --force[=true|false]      Force tag updates from the start without prompting
+      --no-color[=true|false]   disable colored output (also respects NO_COLOR)
+  -p, --project string          Filter operations to a specific project
+  -v, --verbose[=true|false]    verbose output
 ```
 
 ### SEE ALSO

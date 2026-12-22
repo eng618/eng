@@ -17,21 +17,21 @@ eng asdf prune [flags]
 ### Options
 
 ```
-  -c, --config string     Path to specific .tool-versions file (default scans $HOME and dev folders)
-  -d, --dry-run           Show what versions would be deleted without removing them
-  -f, --force             Skip confirmation prompt in default mode
-  -h, --help              help for prune
-  -i, --interactive       Interactively select installed tool versions to delete
-      --no-scan           Disable scanning development directories for project .tool-versions files
-  -p, --plugin string     Limit cleanup to a specific plugin (e.g. nodejs)
-      --scan-dir string   Additional directory to recursively scan for .tool-versions files
+  -c, --config string              Path to specific .tool-versions file (default scans $HOME and dev folders)
+  -d, --dry-run[=true|false]       Show what versions would be deleted without removing them
+  -f, --force[=true|false]         Skip confirmation prompt in default mode
+  -h, --help[=true|false]          help for prune
+  -i, --interactive[=true|false]   Interactively select installed tool versions to delete
+      --no-scan[=true|false]       Disable scanning development directories for project .tool-versions files
+  -p, --plugin string              Limit cleanup to a specific plugin (e.g. nodejs)
+      --scan-dir string            Additional directory to recursively scan for .tool-versions files
 ```
 
 ### Options inherited from parent commands
 
 ```
-      --no-color   disable colored output (also respects NO_COLOR)
-  -v, --verbose    verbose output
+      --no-color[=true|false]   disable colored output (also respects NO_COLOR)
+  -v, --verbose[=true|false]    verbose output
 ```
 
 ### SEE ALSO

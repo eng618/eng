@@ -23,20 +23,20 @@ eng kill port [port] [flags]
 ### Options
 
 ```
-  -n, --dry-run         Preview what would be killed without killing
-  -f, --filter string   Filter ports by command name
-  -h, --help            help for port
-  -i, --interactive     List ports interactively for selection
-  -s, --signal string   Signal to send to the process (default 9 for SIGKILL) (default "9")
-  -y, --yes             Skip confirmation prompt
+  -n, --dry-run[=true|false]       Preview what would be killed without killing
+  -f, --filter string              Filter ports by command name
+  -h, --help[=true|false]          help for port
+  -i, --interactive[=true|false]   List ports interactively for selection
+  -s, --signal string              Signal to send to the process (default 9 for SIGKILL) (default "9")
+  -y, --yes[=true|false]           Skip confirmation prompt
 ```
 
 ### Options inherited from parent commands
 
 ```
-      --config string   config file (default is $HOME/.eng.yaml)
-      --no-color        disable colored output (also respects NO_COLOR)
-  -v, --verbose         verbose output
+      --config string           config file (default is $HOME/.eng.yaml)
+      --no-color[=true|false]   disable colored output (also respects NO_COLOR)
+  -v, --verbose[=true|false]    verbose output
 ```
 
 ### SEE ALSO

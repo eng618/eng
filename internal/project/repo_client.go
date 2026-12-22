@@ -40,26 +40,7 @@ func (d *defaultRepoClient) PullLatestCode(ctx context.Context, repoPath string)
 }
 
 func (d *defaultRepoClient) PullWithOptions(ctx context.Context, repoPath string, force bool) error {
-	if force {
-		return repo.PullLatestCodeWithOptions(ctx, repoPath, true)
-	}
-	err := repo.PullLatestCodeWithOptions(ctx, repoPath, false)
-	if err == nil {
-		return nil
-	}
-	var clobberErr *repo.TagClobberError
-	if !errors.As(err, &clobberErr) {
-		return err
-	}
-	// Same interactive recovery as fetch: ask before overwriting local tags.
-	proceed, promptErr := ConfirmPrompt(
-		"Tag clobber detected on pull. Overwrite local tags with remote tags and retry?",
-		false,
-	)
-	if promptErr != nil || !proceed {
-		return clobberErr
-	}
-	return repo.PullLatestCodeWithOptions(ctx, repoPath, true)
+	return repo.PullLatestCodeWithOptions(ctx, repoPath, force)
 }
 
 func (d *defaultRepoClient) FetchAllPrune(ctx context.Context, repoPath string) error {
@@ -70,22 +51,5 @@ func (d *defaultRepoClient) FetchWithOptions(ctx context.Context, repoPath strin
 	if force {
 		return repo.FetchAllPruneWithForce(ctx, repoPath)
 	}
-	err := repo.FetchAllPrune(ctx, repoPath)
-	if err == nil {
-		return nil
-	}
-	var clobberErr *repo.TagClobberError
-	if !errors.As(err, &clobberErr) {
-		return err
-	}
-	// Tag clobber needs a human decision: prompt through the injected hook
-	// (this package must stay free of UI imports).
-	proceed, promptErr := ConfirmPrompt(
-		"Tag clobber detected. Overwrite local tags with remote tags?",
-		false,
-	)
-	if promptErr != nil || !proceed {
-		return clobberErr
-	}
-	return repo.FetchAllPruneWithForce(ctx, repoPath)
+	return repo.FetchAllPrune(ctx, repoPath)
 }

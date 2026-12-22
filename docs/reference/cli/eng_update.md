@@ -14,16 +14,16 @@ eng update [flags]
 
 ```
       --cleanup-timeout int   Timeout in seconds for cleanup confirmation prompt (default 60)
-  -h, --help                  help for update
-  -y, --yes                   Auto-approve cleanup operations without prompting
+  -h, --help[=true|false]     help for update
+  -y, --yes[=true|false]      Auto-approve cleanup operations without prompting
 ```
 
 ### Options inherited from parent commands
 
 ```
-      --config string   config file (default is $HOME/.eng.yaml)
-      --no-color        disable colored output (also respects NO_COLOR)
-  -v, --verbose         verbose output
+      --config string           config file (default is $HOME/.eng.yaml)
+      --no-color[=true|false]   disable colored output (also respects NO_COLOR)
+  -v, --verbose[=true|false]    verbose output
 ```
 
 ### SEE ALSO

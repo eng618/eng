@@ -9,18 +9,18 @@ eng gitlab auth doctor [flags]
 ### Options
 
 ```
-  -h, --help             help for doctor
-      --host string      GitLab host (e.g., gitlab.com)
-      --project string   GitLab project path (e.g., group/subgroup/repo)
-      --quiet            Only print essential OK/error messages
+  -h, --help[=true|false]    help for doctor
+      --host string          GitLab host (e.g., gitlab.com)
+      --project string       GitLab project path (e.g., group/subgroup/repo)
+      --quiet[=true|false]   Only print essential OK/error messages
 ```
 
 ### Options inherited from parent commands
 
 ```
-      --config string   config file (default is $HOME/.eng.yaml)
-      --no-color        disable colored output (also respects NO_COLOR)
-  -v, --verbose         verbose output
+      --config string           config file (default is $HOME/.eng.yaml)
+      --no-color[=true|false]   disable colored output (also respects NO_COLOR)
+  -v, --verbose[=true|false]    verbose output
 ```
 
 ### SEE ALSO

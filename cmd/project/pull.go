@@ -29,7 +29,8 @@ Example:
   eng project pull                  # Pull all projects
   eng project pull -p MyProject     # Pull only the specified project
   eng project pull --dry-run        # Preview what would be pulled
-  eng project pull --force          # Force overwrite tags on conflicts`,
+  eng project pull --force          # Force tag updates from the start
+  eng project pull --yes            # Automatically overwrite local tags on conflict`,
 	Run: func(cmd *cobra.Command, args []string) {
 		headerStyle := lipgloss.NewStyle().
 			Bold(true).
@@ -48,6 +49,7 @@ Example:
 
 		dryRun, _ := cmd.Flags().GetBool("dry-run")
 		force, _ := cmd.Flags().GetBool("force")
+		yes, _ := cmd.Flags().GetBool("yes")
 		projectFilter, _ := cmd.Flags().GetString("project")
 
 		logPath, stopLog := runlog.Start("project-pull")
@@ -57,6 +59,7 @@ Example:
 		opts := internalProject.PullOptions{
 			DryRun:        dryRun,
 			Force:         force,
+			Yes:           yes,
 			IsVerbose:     cmdutil.IsVerbose(cmd),
 			ProjectFilter: projectFilter,
 			DevPath:       os.ExpandEnv(devPath),

@@ -9,21 +9,21 @@ eng gitlab mr-rules apply [flags]
 ### Options
 
 ```
-      --dry-run             Print the glab command without executing
-  -h, --help                help for apply
-      --hose string         Alias for --host
-      --host string         GitLab host (e.g., gitlab.com)
-      --project string      GitLab project path (e.g., group/subgroup/repo)
-      --rules string        Path to MR rules JSON file
-      --token-item string   Bitwarden item name containing a GitLab token
+      --dry-run[=true|false]   Print the glab command without executing
+  -h, --help[=true|false]      help for apply
+      --hose string            Alias for --host
+      --host string            GitLab host (e.g., gitlab.com)
+      --project string         GitLab project path (e.g., group/subgroup/repo)
+      --rules string           Path to MR rules JSON file
+      --token-item string      Bitwarden item name containing a GitLab token
 ```
 
 ### Options inherited from parent commands
 
 ```
-      --config string   config file (default is $HOME/.eng.yaml)
-      --no-color        disable colored output (also respects NO_COLOR)
-  -v, --verbose         verbose output
+      --config string           config file (default is $HOME/.eng.yaml)
+      --no-color[=true|false]   disable colored output (also respects NO_COLOR)
+  -v, --verbose[=true|false]    verbose output
 ```
 
 ### SEE ALSO

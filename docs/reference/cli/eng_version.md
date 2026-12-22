@@ -22,16 +22,16 @@ eng version [flags]
 ### Options
 
 ```
-  -h, --help     help for version
-  -u, --update   Attempt to update eng to the latest version (Homebrew or install script)
+  -h, --help[=true|false]     help for version
+  -u, --update[=true|false]   Attempt to update eng to the latest version (Homebrew or install script)
 ```
 
 ### Options inherited from parent commands
 
 ```
-      --config string   config file (default is $HOME/.eng.yaml)
-      --no-color        disable colored output (also respects NO_COLOR)
-  -v, --verbose         verbose output
+      --config string           config file (default is $HOME/.eng.yaml)
+      --no-color[=true|false]   disable colored output (also respects NO_COLOR)
+  -v, --verbose[=true|false]    verbose output
 ```
 
 ### SEE ALSO

@@ -15,17 +15,17 @@ eng asdf check [flags]
 ### Options
 
 ```
-  -h, --help      help for check
-  -i, --install   Automatically install missing tool versions
-      --no-scan   Disable scanning development directories
+  -h, --help[=true|false]      help for check
+  -i, --install[=true|false]   Automatically install missing tool versions
+      --no-scan[=true|false]   Disable scanning development directories
 ```
 
 ### Options inherited from parent commands
 
 ```
-      --config string   config file (default is $HOME/.eng.yaml)
-      --no-color        disable colored output (also respects NO_COLOR)
-  -v, --verbose         verbose output
+      --config string           config file (default is $HOME/.eng.yaml)
+      --no-color[=true|false]   disable colored output (also respects NO_COLOR)
+  -v, --verbose[=true|false]    verbose output
 ```
 
 ### SEE ALSO

@@ -9,19 +9,19 @@ eng compose up [stack...] [flags]
 ### Options
 
 ```
-  -a, --all          Spin up all discovered stacks
-      --build        Build images before starting containers
-  -d, --detach       Run containers in background (default true)
-  -e, --env string   Target environment (e.g. dev, staging, prod) (default "prod")
-  -h, --help         help for up
+  -a, --all[=true|false]      Spin up all discovered stacks
+      --build[=true|false]    Build images before starting containers
+  -d, --detach[=true|false]   Run containers in background (default true)
+  -e, --env string            Target environment (e.g. dev, staging, prod) (default "prod")
+  -h, --help[=true|false]     help for up
 ```
 
 ### Options inherited from parent commands
 
 ```
-      --config string   config file (default is $HOME/.eng.yaml)
-      --no-color        disable colored output (also respects NO_COLOR)
-  -v, --verbose         verbose output
+      --config string           config file (default is $HOME/.eng.yaml)
+      --no-color[=true|false]   disable colored output (also respects NO_COLOR)
+  -v, --verbose[=true|false]    verbose output
 ```
 
 ### SEE ALSO

@@ -9,18 +9,18 @@ eng dotfiles secrets backup [flags]
 ### Options
 
 ```
-  -h, --help   help for backup
+  -h, --help[=true|false]   help for backup
 ```
 
 ### Options inherited from parent commands
 
 ```
-      --config string       config file (default is $HOME/.eng.yaml)
-      --manifest string     Path to the dotfiles secrets manifest
-      --no-color            disable colored output (also respects NO_COLOR)
-      --project-id string   Bitwarden Secrets Manager project ID override
-      --root string         Root path for manifest-relative env files
-  -v, --verbose             verbose output
+      --config string           config file (default is $HOME/.eng.yaml)
+      --manifest string         Path to the dotfiles secrets manifest
+      --no-color[=true|false]   disable colored output (also respects NO_COLOR)
+      --project-id string       Bitwarden Secrets Manager project ID override
+      --root string             Root path for manifest-relative env files
+  -v, --verbose[=true|false]    verbose output
 ```
 
 ### SEE ALSO

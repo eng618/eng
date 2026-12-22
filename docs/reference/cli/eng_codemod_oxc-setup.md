@@ -35,19 +35,19 @@ eng codemod oxc-setup [flags]
 ### Options
 
 ```
-  -h, --help            help for oxc-setup
-      --preset string   Oxc preset: auto, recommended, next, vite, react, typescript, base (default "auto")
-      --remove-eslint   Remove ESLint/Prettier stack and legacy configs
-      --type-aware      Enable type-aware linting (oxlint-tsgolint)
-  -y, --yes             Skip confirmation prompts
+  -h, --help[=true|false]            help for oxc-setup
+      --preset string                Oxc preset: auto, recommended, next, vite, react, typescript, base (default "auto")
+      --remove-eslint[=true|false]   Remove ESLint/Prettier stack and legacy configs
+      --type-aware[=true|false]      Enable type-aware linting (oxlint-tsgolint)
+  -y, --yes[=true|false]             Skip confirmation prompts
 ```
 
 ### Options inherited from parent commands
 
 ```
-      --config string   config file (default is $HOME/.eng.yaml)
-      --no-color        disable colored output (also respects NO_COLOR)
-  -v, --verbose         verbose output
+      --config string           config file (default is $HOME/.eng.yaml)
+      --no-color[=true|false]   disable colored output (also respects NO_COLOR)
+  -v, --verbose[=true|false]    verbose output
 ```
 
 ### SEE ALSO

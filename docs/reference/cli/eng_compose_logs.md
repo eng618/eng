@@ -9,17 +9,17 @@ eng compose logs <stack> [flags]
 ### Options
 
 ```
-  -f, --follow        Follow log output
-  -h, --help          help for logs
-      --tail string   Number of lines to show from the end of the logs (default "100")
+  -f, --follow[=true|false]   Follow log output
+  -h, --help[=true|false]     help for logs
+      --tail string           Number of lines to show from the end of the logs (default "100")
 ```
 
 ### Options inherited from parent commands
 
 ```
-      --config string   config file (default is $HOME/.eng.yaml)
-      --no-color        disable colored output (also respects NO_COLOR)
-  -v, --verbose         verbose output
+      --config string           config file (default is $HOME/.eng.yaml)
+      --no-color[=true|false]   disable colored output (also respects NO_COLOR)
+  -v, --verbose[=true|false]    verbose output
 ```
 
 ### SEE ALSO

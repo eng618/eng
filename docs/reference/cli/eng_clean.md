@@ -18,26 +18,26 @@ eng clean [flags]
 ### Options
 
 ```
-      --all-images            Prune all unused Docker images regardless of age
-      --asdf                  Clean outdated asdf tool versions (default true)
-      --brew                  Clean Homebrew caches (default true)
-      --cleanup-timeout int   Timeout in seconds for interactive prompt (default 60)
-      --docker                Include Docker container & image cleanup (default true)
-  -n, --dry-run               Preview operations without modifying the system
-  -h, --help                  help for clean
-      --journal               Vacuum systemd journal logs (default true)
-      --journal-size string   Target size for systemd journal vacuuming (default "500M")
-      --older-than string     Filter age for unused Docker images (e.g. 168h) (default "168h")
-      --packages              Clean OS package manager caches (APT/DNF) (default true)
-  -y, --yes                   Auto-approve all cleanup operations without prompting
+      --all-images[=true|false]   Prune all unused Docker images regardless of age
+      --asdf[=true|false]         Clean outdated asdf tool versions (default true)
+      --brew[=true|false]         Clean Homebrew caches (default true)
+      --cleanup-timeout int       Timeout in seconds for interactive prompt (default 60)
+      --docker[=true|false]       Include Docker container & image cleanup (default true)
+  -n, --dry-run[=true|false]      Preview operations without modifying the system
+  -h, --help[=true|false]         help for clean
+      --journal[=true|false]      Vacuum systemd journal logs (default true)
+      --journal-size string       Target size for systemd journal vacuuming (default "500M")
+      --older-than string         Filter age for unused Docker images (e.g. 168h) (default "168h")
+      --packages[=true|false]     Clean OS package manager caches (APT/DNF) (default true)
+  -y, --yes[=true|false]          Auto-approve all cleanup operations without prompting
 ```
 
 ### Options inherited from parent commands
 
 ```
-      --config string   config file (default is $HOME/.eng.yaml)
-      --no-color        disable colored output (also respects NO_COLOR)
-  -v, --verbose         verbose output
+      --config string           config file (default is $HOME/.eng.yaml)
+      --no-color[=true|false]   disable colored output (also respects NO_COLOR)
+  -v, --verbose[=true|false]    verbose output
 ```
 
 ### SEE ALSO

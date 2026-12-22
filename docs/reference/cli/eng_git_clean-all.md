@@ -21,20 +21,20 @@ eng git clean-all [flags]
 ### Options
 
 ```
-  -d, --directories   Also remove untracked directories
-  -n, --dry-run       Preview what would be cleaned without making changes
-      --force         Skip confirmation prompt (use with --yes in scripts)
-  -h, --help          help for clean-all
-  -y, --yes           Skip confirmation prompt
+  -d, --directories[=true|false]   Also remove untracked directories
+  -n, --dry-run[=true|false]       Preview what would be cleaned without making changes
+      --force[=true|false]         Skip confirmation prompt (use with --yes in scripts)
+  -h, --help[=true|false]          help for clean-all
+  -y, --yes[=true|false]           Skip confirmation prompt
 ```
 
 ### Options inherited from parent commands
 
 ```
-      --config string   config file (default is $HOME/.eng.yaml)
-  -c, --current         Use current working directory instead of configured development path
-      --no-color        disable colored output (also respects NO_COLOR)
-  -v, --verbose         verbose output
+      --config string           config file (default is $HOME/.eng.yaml)
+  -c, --current[=true|false]    Use current working directory instead of configured development path
+      --no-color[=true|false]   disable colored output (also respects NO_COLOR)
+  -v, --verbose[=true|false]    verbose output
 ```
 
 ### SEE ALSO

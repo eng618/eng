@@ -3,6 +3,7 @@ package project
 import (
 	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/eng618/eng/internal/config"
 	"github.com/eng618/eng/internal/log"
+	internalProject "github.com/eng618/eng/internal/project"
 	"github.com/eng618/eng/internal/repo"
 	"github.com/eng618/eng/internal/ui"
 )
@@ -112,6 +114,78 @@ func TestListCmd_EmptyProjects(t *testing.T) {
 
 	out := buf.String()
 	assert.Contains(t, out, "No projects configured")
+}
+
+func TestProjectCmd_YesFlag(t *testing.T) {
+	for _, cmd := range ProjectCmd.Commands() {
+		if cmd != FetchCmd && cmd != PullCmd && cmd != SyncCmd {
+			assert.Nil(t, cmd.Flags().Lookup("yes"), cmd.Name())
+		}
+	}
+	assert.Nil(t, ProjectCmd.PersistentFlags().Lookup("yes"))
+
+	oldConfirm := internalProject.ConfirmPrompt
+	defer func() { internalProject.ConfirmPrompt = oldConfirm }()
+	internalProject.ConfirmPrompt = func(string, bool) (bool, error) {
+		t.Error("unexpected tag overwrite prompt")
+		return false, nil
+	}
+
+	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	t.Setenv("LC_ALL", "C")
+	remote := t.TempDir()
+	runGit := func(dir string, args ...string) string {
+		t.Helper()
+		cmd := exec.Command("git", args...)
+		cmd.Dir = dir
+		out, err := cmd.CombinedOutput()
+		require.NoError(t, err, "%s", out)
+		return strings.TrimSpace(string(out))
+	}
+	runGit(remote, "init", "-b", "main")
+	runGit(remote, "config", "user.name", "Test")
+	runGit(remote, "config", "user.email", "test@example.org")
+	for _, msg := range []string{"original", "updated"} {
+		runGit(remote, "commit", "--allow-empty", "-m", msg)
+	}
+	runGit(remote, "tag", "v1")
+	want := runGit(remote, "rev-parse", "v1")
+
+	for _, tc := range []struct {
+		name, flag string
+	}{
+		{"fetch", "-y"},
+		{"pull", "--yes"},
+		{"sync", "-y"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var buf ThreadSafeBuffer
+			log.SetWriters(&buf, &buf)
+			defer log.ResetWriters()
+			workspace, _, cleanup := setupTestEnvironment(t)
+			defer cleanup()
+			require.NoError(t, config.SaveProjects([]config.Project{{
+				Name:  "YesProject",
+				Repos: []config.ProjectRepo{{URL: "git@github.com:org/repo1.git"}},
+			}}))
+			local := filepath.Join(workspace, "YesProject", "repo1")
+			runGit(workspace, "clone", remote, local)
+			runGit(local, "config", "remote.origin.tagOpt", "--tags")
+			runGit(local, "tag", "-f", "v1", "HEAD~1")
+			require.NotEqual(t, want, runGit(local, "rev-parse", "v1"))
+
+			cmd, _, err := ProjectCmd.Find([]string{tc.name})
+			require.NoError(t, err)
+			flag := cmd.Flags().Lookup("yes")
+			require.NotNil(t, flag)
+			require.Equal(t, "y", flag.Shorthand)
+			defer func() { _ = cmd.Flags().Set("yes", "false") }()
+			ProjectCmd.SetArgs([]string{tc.name, tc.flag, "--dry-run=false"})
+			require.NoError(t, ProjectCmd.Execute())
+			assert.Equal(t, want, runGit(local, "rev-parse", "v1"), buf.String())
+		})
+	}
 }
 
 func TestListCmd_WithProjects(t *testing.T) {

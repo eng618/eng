@@ -21,19 +21,19 @@ eng git push-all [flags]
 ### Options
 
 ```
-  -n, --dry-run   Preview what would be pushed without making changes
-      --force     Force push with --force-with-lease (requires confirmation unless --yes)
-  -h, --help      help for push-all
-  -y, --yes       Skip confirmation prompts
+  -n, --dry-run[=true|false]   Preview what would be pushed without making changes
+      --force[=true|false]     Force push with --force-with-lease (requires confirmation unless --yes)
+  -h, --help[=true|false]      help for push-all
+  -y, --yes[=true|false]       Skip confirmation prompts
 ```
 
 ### Options inherited from parent commands
 
 ```
-      --config string   config file (default is $HOME/.eng.yaml)
-  -c, --current         Use current working directory instead of configured development path
-      --no-color        disable colored output (also respects NO_COLOR)
-  -v, --verbose         verbose output
+      --config string           config file (default is $HOME/.eng.yaml)
+  -c, --current[=true|false]    Use current working directory instead of configured development path
+      --no-color[=true|false]   disable colored output (also respects NO_COLOR)
+  -v, --verbose[=true|false]    verbose output
 ```
 
 ### SEE ALSO

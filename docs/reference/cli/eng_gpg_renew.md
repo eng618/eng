@@ -17,18 +17,18 @@ eng gpg renew [flags]
 ### Options
 
 ```
-      --duration string   Expiration duration (e.g., 1y, 2y, 6m) (default "1y")
-  -h, --help              help for renew
-      --keep-master       Keep master key in local keyring (do not strip to subkeys-only)
-  -d, --key-dir string    Directory containing GPG key backups (default: ~/Downloads/gpg)
+      --duration string            Expiration duration (e.g., 1y, 2y, 6m) (default "1y")
+  -h, --help[=true|false]          help for renew
+      --keep-master[=true|false]   Keep master key in local keyring (do not strip to subkeys-only)
+  -d, --key-dir string             Directory containing GPG key backups (default: ~/Downloads/gpg)
 ```
 
 ### Options inherited from parent commands
 
 ```
-      --config string   config file (default is $HOME/.eng.yaml)
-      --no-color        disable colored output (also respects NO_COLOR)
-  -v, --verbose         verbose output
+      --config string           config file (default is $HOME/.eng.yaml)
+      --no-color[=true|false]   disable colored output (also respects NO_COLOR)
+  -v, --verbose[=true|false]    verbose output
 ```
 
 ### SEE ALSO

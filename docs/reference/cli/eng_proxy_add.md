@@ -13,23 +13,23 @@ eng proxy add [title] [url] [flags]
 ### Options
 
 ```
-      --enable            Enable proxy after adding
-  -h, --help              help for add
-      --no-proxy string   Additional no_proxy values (comma-separated)
-      --title string      Proxy configuration title
-      --url string        Proxy address (e.g., http://host:port)
-      --value string      Alias for --url
+      --enable[=true|false]   Enable proxy after adding
+  -h, --help[=true|false]     help for add
+      --no-proxy string       Additional no_proxy values (comma-separated)
+      --title string          Proxy configuration title
+      --url string            Proxy address (e.g., http://host:port)
+      --value string          Alias for --url
 ```
 
 ### Options inherited from parent commands
 
 ```
-      --compact         Show compact status output (default true)
-      --config string   config file (default is $HOME/.eng.yaml)
-      --env             Include environment variables in status output
-      --lowercase-env   Include lowercase environment vars in compact mode
-      --no-color        disable colored output (also respects NO_COLOR)
-  -v, --verbose         verbose output
+      --compact[=true|false]         Show compact status output (default true)
+      --config string                config file (default is $HOME/.eng.yaml)
+      --env[=true|false]             Include environment variables in status output
+      --lowercase-env[=true|false]   Include lowercase environment vars in compact mode
+      --no-color[=true|false]        disable colored output (also respects NO_COLOR)
+  -v, --verbose[=true|false]         verbose output
 ```
 
 ### SEE ALSO

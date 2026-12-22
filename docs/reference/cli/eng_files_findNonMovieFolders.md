@@ -18,16 +18,16 @@ eng files findNonMovieFolders [directory] [flags]
 ### Options
 
 ```
-      --dry-run   Perform a dry run without deleting folders. Set to false to enable deletion. (default true)
-  -h, --help      help for findNonMovieFolders
+      --dry-run[=true|false]   Perform a dry run without deleting folders. Set to false to enable deletion. (default true)
+  -h, --help[=true|false]      help for findNonMovieFolders
 ```
 
 ### Options inherited from parent commands
 
 ```
-      --config string   config file (default is $HOME/.eng.yaml)
-      --no-color        disable colored output (also respects NO_COLOR)
-  -v, --verbose         verbose output
+      --config string           config file (default is $HOME/.eng.yaml)
+      --no-color[=true|false]   disable colored output (also respects NO_COLOR)
+  -v, --verbose[=true|false]    verbose output
 ```
 
 ### SEE ALSO

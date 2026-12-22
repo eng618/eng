@@ -76,7 +76,10 @@ func init() {
 	ProjectCmd.Flags().BoolP("info", "i", false, "Show current project management configuration")
 	ProjectCmd.PersistentFlags().StringP("project", "p", "", "Filter operations to a specific project")
 	ProjectCmd.PersistentFlags().Bool("dry-run", false, "Perform a dry run without making actual changes")
-	ProjectCmd.PersistentFlags().Bool("force", false, "Force overwrite tags on fetch conflicts (bypasses prompts)")
+	ProjectCmd.PersistentFlags().Bool("force", false, "Force tag updates from the start without prompting")
+	for _, cmd := range []*cobra.Command{FetchCmd, PullCmd, SyncCmd} {
+		cmd.Flags().BoolP("yes", "y", false, "Retry tag conflicts with forced tag updates without prompting")
+	}
 
 	// Register subcommands
 	ProjectCmd.AddCommand(SetupCmd)

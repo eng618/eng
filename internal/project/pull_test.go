@@ -6,13 +6,17 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/go-git/go-git/v5"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/eng618/eng/internal/config"
 	"github.com/eng618/eng/internal/log"
+	"github.com/eng618/eng/internal/repo"
 	"github.com/eng618/eng/internal/ui"
 )
 
@@ -118,4 +122,107 @@ func TestPull(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestPull_TagClobber_Yes(t *testing.T) {
+	ui.DisableProgress = true
+
+	var buf bytes.Buffer
+	log.SetWriters(&buf, &buf)
+	defer log.ResetWriters()
+
+	oldConfirm := ConfirmPrompt
+	defer func() { ConfirmPrompt = oldConfirm }()
+	ConfirmPrompt = func(string, bool) (bool, error) {
+		t.Fatal("ConfirmPrompt must not be called when Yes is true")
+		return false, nil
+	}
+
+	tmpDir := t.TempDir()
+	projects := []config.Project{
+		{
+			Name: "TestProject",
+			Repos: []config.ProjectRepo{
+				{URL: "git@github.com:org/repo1.git"},
+				{URL: "git@github.com:org/repo2.git"},
+			},
+		},
+	}
+	for _, name := range []string{"repo1", "repo2"} {
+		require.NoError(t, os.MkdirAll(filepath.Join(tmpDir, "TestProject", name, ".git"), 0o755))
+	}
+
+	mockClient := &MockRepoClient{
+		PullWithOptionsFunc: func(_ context.Context, path string, force bool) error {
+			if !force {
+				return &repo.TagClobberError{Message: "would clobber existing tag"}
+			}
+			if filepath.Base(path) == "repo2" {
+				return git.NoErrAlreadyUpToDate
+			}
+			return nil
+		},
+	}
+
+	Pull(context.Background(), PullOptions{
+		Yes:        true,
+		DevPath:    tmpDir,
+		Projects:   projects,
+		RepoClient: mockClient,
+	})
+
+	assert.Contains(t, buf.String(), "Pull complete: 2 successful, 0 skipped, 0 dirty, 0 failed")
+}
+
+func TestPull_TagClobber_DeferredSequentialPrompts(t *testing.T) {
+	ui.DisableProgress = true
+
+	var buf bytes.Buffer
+	log.SetWriters(&buf, &buf)
+	defer log.ResetWriters()
+
+	tmpDir := t.TempDir()
+	projects := []config.Project{
+		{
+			Name: "TestProject",
+			Repos: []config.ProjectRepo{
+				{URL: "git@github.com:org/repo1.git"},
+				{URL: "git@github.com:org/repo2.git"},
+			},
+		},
+	}
+	for _, name := range []string{"repo1", "repo2"} {
+		require.NoError(t, os.MkdirAll(filepath.Join(tmpDir, "TestProject", name, ".git"), 0o755))
+	}
+
+	mockClient := &MockRepoClient{
+		PullWithOptionsFunc: func(_ context.Context, _ string, force bool) error {
+			if !force {
+				return &repo.TagClobberError{Message: "would clobber existing tag"}
+			}
+			return nil
+		},
+	}
+
+	oldConfirm := ConfirmPrompt
+	defer func() { ConfirmPrompt = oldConfirm }()
+
+	var activePrompts atomic.Int32
+	var prompted []string
+	ConfirmPrompt = func(msg string, _ bool) (bool, error) {
+		assert.Equal(t, int32(1), activePrompts.Add(1))
+		defer activePrompts.Add(-1)
+		prompted = append(prompted, msg)
+		return !strings.Contains(msg, "repo2"), nil
+	}
+
+	Pull(context.Background(), PullOptions{
+		DevPath:    tmpDir,
+		Projects:   projects,
+		RepoClient: mockClient,
+	})
+
+	out := buf.String()
+	assert.Contains(t, out, "Pull complete: 1 successful, 0 skipped, 0 dirty, 1 failed")
+	assert.Len(t, prompted, 2)
 }

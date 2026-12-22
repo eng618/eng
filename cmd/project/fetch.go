@@ -27,7 +27,8 @@ Example:
   eng project fetch                  # Fetch all projects
   eng project fetch -p MyProject     # Fetch only the specified project
   eng project fetch --dry-run        # Preview what would be fetched
-  eng project fetch --force          # Force overwrite tags on conflicts`,
+  eng project fetch --force          # Force tag updates from the start
+  eng project fetch --yes            # Automatically overwrite local tags on conflict`,
 	Run: func(cmd *cobra.Command, args []string) {
 		headerStyle := lipgloss.NewStyle().
 			Bold(true).
@@ -46,6 +47,7 @@ Example:
 
 		dryRun, _ := cmd.Flags().GetBool("dry-run")
 		force, _ := cmd.Flags().GetBool("force")
+		yes, _ := cmd.Flags().GetBool("yes")
 		projectFilter, _ := cmd.Flags().GetString("project")
 
 		logPath, stopLog := runlog.Start("project-fetch")
@@ -55,6 +57,7 @@ Example:
 		opts := internalProject.FetchOptions{
 			DryRun:        dryRun,
 			Force:         force,
+			Yes:           yes,
 			IsVerbose:     cmdutil.IsVerbose(cmd),
 			ProjectFilter: projectFilter,
 			DevPath:       os.ExpandEnv(devPath),

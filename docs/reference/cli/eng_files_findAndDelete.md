@@ -17,19 +17,19 @@ eng files findAndDelete [directory] [flags]
 ### Options
 
 ```
-  -e, --ext string        File extension to match (e.g., '.json'). Bypasses extension selection.
-  -f, --filename string   Specific filename to match (e.g., 'package.json'). Bypasses extension selection.
-  -g, --glob string       Glob pattern to match files (e.g., '*.bak'). Bypasses extension selection.
-  -h, --help              help for findAndDelete
-  -l, --list-extensions   List all file extensions in the directory
+  -e, --ext string                     File extension to match (e.g., '.json'). Bypasses extension selection.
+  -f, --filename string                Specific filename to match (e.g., 'package.json'). Bypasses extension selection.
+  -g, --glob string                    Glob pattern to match files (e.g., '*.bak'). Bypasses extension selection.
+  -h, --help[=true|false]              help for findAndDelete
+  -l, --list-extensions[=true|false]   List all file extensions in the directory
 ```
 
 ### Options inherited from parent commands
 
 ```
-      --config string   config file (default is $HOME/.eng.yaml)
-      --no-color        disable colored output (also respects NO_COLOR)
-  -v, --verbose         verbose output
+      --config string           config file (default is $HOME/.eng.yaml)
+      --no-color[=true|false]   disable colored output (also respects NO_COLOR)
+  -v, --verbose[=true|false]    verbose output
 ```
 
 ### SEE ALSO

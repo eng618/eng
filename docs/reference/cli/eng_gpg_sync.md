@@ -15,7 +15,7 @@ eng gpg sync [flags]
 
 ```
       --github-user string   GitHub username to fetch public key from (e.g. eng618)
-  -h, --help                 help for sync
+  -h, --help[=true|false]    help for sync
   -k, --key-id string        GPG key ID (defaults to git user.signingkey)
       --keyserver string     Keyserver URL (default "hkps://keys.openpgp.org")
 ```
@@ -23,9 +23,9 @@ eng gpg sync [flags]
 ### Options inherited from parent commands
 
 ```
-      --config string   config file (default is $HOME/.eng.yaml)
-      --no-color        disable colored output (also respects NO_COLOR)
-  -v, --verbose         verbose output
+      --config string           config file (default is $HOME/.eng.yaml)
+      --no-color[=true|false]   disable colored output (also respects NO_COLOR)
+  -v, --verbose[=true|false]    verbose output
 ```
 
 ### SEE ALSO

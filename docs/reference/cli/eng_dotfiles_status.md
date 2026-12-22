@@ -29,18 +29,18 @@ eng dotfiles status [flags]
 ### Options
 
 ```
-  -d, --diff     pretty-print the diff of local changes after status
-  -h, --help     help for status
-      --staged   with --diff, show staged changes (git diff --cached)
-  -y, --yes      automatically show the full diff when changes exist (skips the prompt)
+  -d, --diff[=true|false]     pretty-print the diff of local changes after status
+  -h, --help[=true|false]     help for status
+      --staged[=true|false]   with --diff, show staged changes (git diff --cached)
+  -y, --yes[=true|false]      automatically show the full diff when changes exist (skips the prompt)
 ```
 
 ### Options inherited from parent commands
 
 ```
-      --config string   config file (default is $HOME/.eng.yaml)
-      --no-color        disable colored output (also respects NO_COLOR)
-  -v, --verbose         verbose output
+      --config string           config file (default is $HOME/.eng.yaml)
+      --no-color[=true|false]   disable colored output (also respects NO_COLOR)
+  -v, --verbose[=true|false]    verbose output
 ```
 
 ### SEE ALSO

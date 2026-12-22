@@ -17,21 +17,21 @@ eng compose clean [flags]
 ### Options
 
 ```
-  -a, --all                 Prune all unused images regardless of age
-  -b, --build-cache         Prune BuildKit / Docker build cache (default true)
-  -n, --dry-run             Preview reclaimable space without deleting
-  -h, --help                help for clean
-  -o, --older-than string   Prune unused images older than duration (e.g. 168h, 72h) (default "168h")
-      --volumes             Prune unused Docker anonymous volumes
-  -y, --yes                 Skip confirmation prompt
+  -a, --all[=true|false]           Prune all unused images regardless of age
+  -b, --build-cache[=true|false]   Prune BuildKit / Docker build cache (default true)
+  -n, --dry-run[=true|false]       Preview reclaimable space without deleting
+  -h, --help[=true|false]          help for clean
+  -o, --older-than string          Prune unused images older than duration (e.g. 168h, 72h) (default "168h")
+      --volumes[=true|false]       Prune unused Docker anonymous volumes
+  -y, --yes[=true|false]           Skip confirmation prompt
 ```
 
 ### Options inherited from parent commands
 
 ```
-      --config string   config file (default is $HOME/.eng.yaml)
-      --no-color        disable colored output (also respects NO_COLOR)
-  -v, --verbose         verbose output
+      --config string           config file (default is $HOME/.eng.yaml)
+      --no-color[=true|false]   disable colored output (also respects NO_COLOR)
+  -v, --verbose[=true|false]    verbose output
 ```
 
 ### SEE ALSO

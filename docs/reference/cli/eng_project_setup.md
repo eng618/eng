@@ -25,18 +25,18 @@ eng project setup [flags]
 ### Options
 
 ```
-  -h, --help   help for setup
+  -h, --help[=true|false]   help for setup
 ```
 
 ### Options inherited from parent commands
 
 ```
-      --config string    config file (default is $HOME/.eng.yaml)
-      --dry-run          Perform a dry run without making actual changes
-      --force            Force overwrite tags on fetch conflicts (bypasses prompts)
-      --no-color         disable colored output (also respects NO_COLOR)
-  -p, --project string   Filter operations to a specific project
-  -v, --verbose          verbose output
+      --config string           config file (default is $HOME/.eng.yaml)
+      --dry-run[=true|false]    Perform a dry run without making actual changes
+      --force[=true|false]      Force tag updates from the start without prompting
+      --no-color[=true|false]   disable colored output (also respects NO_COLOR)
+  -p, --project string          Filter operations to a specific project
+  -v, --verbose[=true|false]    verbose output
 ```
 
 ### SEE ALSO

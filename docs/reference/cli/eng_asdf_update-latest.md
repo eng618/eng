@@ -17,17 +17,17 @@ eng asdf update-latest [flags]
 ### Options
 
 ```
-  -c, --config string   Path to specific .tool-versions file (defaults to user level global config at $HOME/.tool-versions)
-  -h, --help            help for update-latest
-  -i, --install         Automatically run asdf install after updating .tool-versions
-  -y, --yes             Skip prompts and apply all tool upgrades
+  -c, --config string          Path to specific .tool-versions file (defaults to user level global config at $HOME/.tool-versions)
+  -h, --help[=true|false]      help for update-latest
+  -i, --install[=true|false]   Automatically run asdf install after updating .tool-versions
+  -y, --yes[=true|false]       Skip prompts and apply all tool upgrades
 ```
 
 ### Options inherited from parent commands
 
 ```
-      --no-color   disable colored output (also respects NO_COLOR)
-  -v, --verbose    verbose output
+      --no-color[=true|false]   disable colored output (also respects NO_COLOR)
+  -v, --verbose[=true|false]    verbose output
 ```
 
 ### SEE ALSO

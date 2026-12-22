@@ -28,9 +28,18 @@ type ProgressSpinner interface {
 
 type charmSpinner struct {
 	mu     sync.Mutex
+	outMu  *sync.Mutex
 	text   string
 	active bool
 	out    io.Writer
+}
+
+func (s *charmSpinner) writeBanner(banner, txt string) {
+	if s.outMu != nil {
+		s.outMu.Lock()
+		defer s.outMu.Unlock()
+	}
+	fmt.Fprintf(s.out, "%s %s\n", banner, txt)
 }
 
 func (s *charmSpinner) UpdateText(text string) {
@@ -47,9 +56,7 @@ func (s *charmSpinner) Success(text ...interface{}) {
 	if msg == "" {
 		msg = s.text
 	}
-	banner := theme.SuccessBanner.Render("SUCCESS")
-	txt := theme.BaseText.Render(msg)
-	fmt.Fprintf(s.out, "%s %s\n", banner, txt)
+	s.writeBanner(theme.SuccessBanner.Render("SUCCESS"), theme.BaseText.Render(msg))
 }
 
 func (s *charmSpinner) Fail(text ...interface{}) {
@@ -60,9 +67,7 @@ func (s *charmSpinner) Fail(text ...interface{}) {
 	if msg == "" {
 		msg = s.text
 	}
-	banner := theme.ErrorBanner.Render("ERROR")
-	txt := theme.ErrorText.Render(msg)
-	fmt.Fprintf(s.out, "%s %s\n", banner, txt)
+	s.writeBanner(theme.ErrorBanner.Render("ERROR"), theme.ErrorText.Render(msg))
 }
 
 func (s *charmSpinner) Warning(text ...interface{}) {
@@ -72,9 +77,7 @@ func (s *charmSpinner) Warning(text ...interface{}) {
 	if msg == "" {
 		msg = s.text
 	}
-	banner := theme.WarningBanner.Render("WARN")
-	txt := theme.BaseText.Render(msg)
-	fmt.Fprintf(s.out, "%s %s\n", banner, txt)
+	s.writeBanner(theme.WarningBanner.Render("WARN"), theme.BaseText.Render(msg))
 }
 
 func (s *charmSpinner) Info(text ...interface{}) {
@@ -84,16 +87,15 @@ func (s *charmSpinner) Info(text ...interface{}) {
 	if msg == "" {
 		msg = s.text
 	}
-	banner := theme.InfoBanner.Render("INFO")
-	txt := theme.BaseText.Render(msg)
-	fmt.Fprintf(s.out, "%s %s\n", banner, txt)
+	s.writeBanner(theme.InfoBanner.Render("INFO"), theme.BaseText.Render(msg))
 }
 
 // dummySpinner logs completion banners even when animation is disabled
 // (tests, CI, --dry-run) so results stay visible instead of silent.
 type dummySpinner struct {
-	text string
-	out  io.Writer
+	text  string
+	out   io.Writer
+	outMu *sync.Mutex
 }
 
 func (s *dummySpinner) outOrDefault() io.Writer {
@@ -103,14 +105,21 @@ func (s *dummySpinner) outOrDefault() io.Writer {
 	return log.Writer()
 }
 
+func (s *dummySpinner) writeBanner(banner, txt string) {
+	if s.outMu != nil {
+		s.outMu.Lock()
+		defer s.outMu.Unlock()
+	}
+	fmt.Fprintf(s.outOrDefault(), "%s %s\n", banner, txt)
+}
+
 func (s *dummySpinner) UpdateText(text string) { s.text = text }
 func (s *dummySpinner) Success(text ...interface{}) {
 	msg := fmt.Sprint(text...)
 	if msg == "" {
 		msg = s.text
 	}
-	banner := theme.SuccessBanner.Render("SUCCESS")
-	fmt.Fprintf(s.outOrDefault(), "%s %s\n", banner, theme.BaseText.Render(msg))
+	s.writeBanner(theme.SuccessBanner.Render("SUCCESS"), theme.BaseText.Render(msg))
 }
 
 func (s *dummySpinner) Fail(text ...interface{}) {
@@ -118,8 +127,7 @@ func (s *dummySpinner) Fail(text ...interface{}) {
 	if msg == "" {
 		msg = s.text
 	}
-	banner := theme.ErrorBanner.Render("ERROR")
-	fmt.Fprintf(s.outOrDefault(), "%s %s\n", banner, theme.ErrorText.Render(msg))
+	s.writeBanner(theme.ErrorBanner.Render("ERROR"), theme.ErrorText.Render(msg))
 }
 
 func (s *dummySpinner) Warning(text ...interface{}) {
@@ -127,8 +135,7 @@ func (s *dummySpinner) Warning(text ...interface{}) {
 	if msg == "" {
 		msg = s.text
 	}
-	banner := theme.WarningBanner.Render("WARN")
-	fmt.Fprintf(s.outOrDefault(), "%s %s\n", banner, theme.BaseText.Render(msg))
+	s.writeBanner(theme.WarningBanner.Render("WARN"), theme.BaseText.Render(msg))
 }
 
 func (s *dummySpinner) Info(text ...interface{}) {
@@ -136,12 +143,13 @@ func (s *dummySpinner) Info(text ...interface{}) {
 	if msg == "" {
 		msg = s.text
 	}
-	banner := theme.InfoBanner.Render("INFO")
-	fmt.Fprintf(s.outOrDefault(), "%s %s\n", banner, theme.BaseText.Render(msg))
+	s.writeBanner(theme.InfoBanner.Render("INFO"), theme.BaseText.Render(msg))
 }
 
 // MultiSpinner manages multiple concurrent progress indicators.
 type MultiSpinner struct {
+	mu       sync.Mutex
+	outMu    sync.Mutex
 	spinners []*charmSpinner
 }
 
@@ -153,22 +161,31 @@ func NewMultiSpinner() (*MultiSpinner, error) {
 // AddSpinner adds a new spinner to the display.
 func (m *MultiSpinner) AddSpinner(text string) ProgressSpinner {
 	if DisableProgress {
-		return &dummySpinner{text: text, out: log.Writer()}
+		return &dummySpinner{text: text, out: log.Writer(), outMu: &m.outMu}
 	}
 	sp := &charmSpinner{
+		outMu:  &m.outMu,
 		text:   text,
 		active: true,
 		out:    log.Writer(),
 	}
+	m.mu.Lock()
 	m.spinners = append(m.spinners, sp)
+	m.mu.Unlock()
 	// Emit a start line so non-animated runs still show progress.
+	m.outMu.Lock()
 	fmt.Fprintf(sp.out, "%s\n", theme.MutedText.Render("… "+text))
+	m.outMu.Unlock()
 	return sp
 }
 
 // Stop stops the multi-spinner.
 func (m *MultiSpinner) Stop() {
-	for _, sp := range m.spinners {
+	m.mu.Lock()
+	spinners := make([]*charmSpinner, len(m.spinners))
+	copy(spinners, m.spinners)
+	m.mu.Unlock()
+	for _, sp := range spinners {
 		sp.mu.Lock()
 		sp.active = false
 		sp.mu.Unlock()

@@ -30,19 +30,19 @@ eng dotfiles diff [path...] [flags]
 ### Options
 
 ```
-      --cached      alias for --staged (git-native spelling)
-  -h, --help        help for diff
-      --name-only   show only names of changed files
-      --staged      show staged changes (git diff --cached)
-      --stat        show diffstat summary instead of full diff
+      --cached[=true|false]      alias for --staged (git-native spelling)
+  -h, --help[=true|false]        help for diff
+      --name-only[=true|false]   show only names of changed files
+      --staged[=true|false]      show staged changes (git diff --cached)
+      --stat[=true|false]        show diffstat summary instead of full diff
 ```
 
 ### Options inherited from parent commands
 
 ```
-      --config string   config file (default is $HOME/.eng.yaml)
-      --no-color        disable colored output (also respects NO_COLOR)
-  -v, --verbose         verbose output
+      --config string           config file (default is $HOME/.eng.yaml)
+      --no-color[=true|false]   disable colored output (also respects NO_COLOR)
+  -v, --verbose[=true|false]    verbose output
 ```
 
 ### SEE ALSO

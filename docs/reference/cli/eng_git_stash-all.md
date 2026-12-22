@@ -13,18 +13,18 @@ eng git stash-all [flags]
 ### Options
 
 ```
-      --dry-run          Perform a dry run without making actual changes
-  -h, --help             help for stash-all
-  -m, --message string   Stash message (optional)
+      --dry-run[=true|false]   Perform a dry run without making actual changes
+  -h, --help[=true|false]      help for stash-all
+  -m, --message string         Stash message (optional)
 ```
 
 ### Options inherited from parent commands
 
 ```
-      --config string   config file (default is $HOME/.eng.yaml)
-  -c, --current         Use current working directory instead of configured development path
-      --no-color        disable colored output (also respects NO_COLOR)
-  -v, --verbose         verbose output
+      --config string           config file (default is $HOME/.eng.yaml)
+  -c, --current[=true|false]    Use current working directory instead of configured development path
+      --no-color[=true|false]   disable colored output (also respects NO_COLOR)
+  -v, --verbose[=true|false]    verbose output
 ```
 
 ### SEE ALSO

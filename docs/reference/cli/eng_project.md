@@ -29,19 +29,19 @@ eng project [flags]
 ### Options
 
 ```
-      --dry-run          Perform a dry run without making actual changes
-      --force            Force overwrite tags on fetch conflicts (bypasses prompts)
-  -h, --help             help for project
-  -i, --info             Show current project management configuration
-  -p, --project string   Filter operations to a specific project
+      --dry-run[=true|false]   Perform a dry run without making actual changes
+      --force[=true|false]     Force tag updates from the start without prompting
+  -h, --help[=true|false]      help for project
+  -i, --info[=true|false]      Show current project management configuration
+  -p, --project string         Filter operations to a specific project
 ```
 
 ### Options inherited from parent commands
 
 ```
-      --config string   config file (default is $HOME/.eng.yaml)
-      --no-color        disable colored output (also respects NO_COLOR)
-  -v, --verbose         verbose output
+      --config string           config file (default is $HOME/.eng.yaml)
+      --no-color[=true|false]   disable colored output (also respects NO_COLOR)
+  -v, --verbose[=true|false]    verbose output
 ```
 
 ### SEE ALSO

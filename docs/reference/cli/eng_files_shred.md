@@ -24,23 +24,23 @@ eng files shred [paths...] [flags]
 ### Options
 
 ```
-  -n, --dry-run           Preview what would be shredded without deleting
-      --follow-symlinks   Follow symlinks and shred targets (default: shred symlink target)
-  -f, --force             Skip confirmation prompt
-  -h, --help              help for shred
-  -m, --method string     Overwrite method: auto, random, zero, dod, gutmann (default "auto")
-  -p, --passes int        Number of overwrite passes (0 = method default) (default 3)
-  -r, --recursive         Shred directories recursively (required for directories)
-      --use-system        Use system shred command on Linux (fallback to Go implementation) (default true)
-      --verify            Verify overwrites by reading back (slower)
+  -n, --dry-run[=true|false]           Preview what would be shredded without deleting
+      --follow-symlinks[=true|false]   Follow symlinks and shred targets (default: shred symlink target)
+  -f, --force[=true|false]             Skip confirmation prompt
+  -h, --help[=true|false]              help for shred
+  -m, --method string                  Overwrite method: auto, random, zero, dod, gutmann (default "auto")
+  -p, --passes int                     Number of overwrite passes (0 = method default) (default 3)
+  -r, --recursive[=true|false]         Shred directories recursively (required for directories)
+      --use-system[=true|false]        Use system shred command on Linux (fallback to Go implementation) (default true)
+      --verify[=true|false]            Verify overwrites by reading back (slower)
 ```
 
 ### Options inherited from parent commands
 
 ```
-      --config string   config file (default is $HOME/.eng.yaml)
-      --no-color        disable colored output (also respects NO_COLOR)
-  -v, --verbose         verbose output
+      --config string           config file (default is $HOME/.eng.yaml)
+      --no-color[=true|false]   disable colored output (also respects NO_COLOR)
+  -v, --verbose[=true|false]    verbose output
 ```
 
 ### SEE ALSO

@@ -20,11 +20,57 @@ import (
 type PullOptions struct {
 	DryRun        bool
 	Force         bool
+	Yes           bool
 	IsVerbose     bool
 	ProjectFilter string
 	DevPath       string
 	Projects      []config.Project
 	RepoClient    RepoClient
+}
+
+type pullState struct {
+	mu           sync.Mutex
+	successCount int
+	failedCount  int
+	skippedCount int
+	dirtyCount   int
+	failedRepos  []string
+	skippedRepos []string
+	dirtyRepos   []string
+	clobbered    []clobberedRepo
+}
+
+func (s *pullState) recordSuccess() {
+	s.mu.Lock()
+	s.successCount++
+	s.mu.Unlock()
+}
+
+func (s *pullState) recordFailure(repoPath string) {
+	s.mu.Lock()
+	s.failedCount++
+	s.failedRepos = append(s.failedRepos, repoPath)
+	s.mu.Unlock()
+}
+
+func (s *pullState) recordSkipped(repoPath string) {
+	s.mu.Lock()
+	s.skippedCount++
+	s.skippedRepos = append(s.skippedRepos, repoPath)
+	s.mu.Unlock()
+}
+
+func (s *pullState) recordDirty(repoPath string) {
+	s.mu.Lock()
+	s.dirtyCount++
+	s.dirtyRepos = append(s.dirtyRepos, repoPath)
+	s.mu.Unlock()
+}
+
+func (s *pullState) recordClobbered(item clobberedRepo) {
+	s.mu.Lock()
+	s.clobbered = append(s.clobbered, item)
+	s.mu.Unlock()
 }
 
 // Pull updates from remote for all repositories in configured projects.
@@ -49,10 +95,6 @@ func Pull(ctx context.Context, opts PullOptions) {
 		return
 	}
 
-	var mu sync.Mutex
-	var successCount, failedCount, skippedCount, dirtyCount int
-	var failedRepos, skippedRepos, dirtyRepos []string
-
 	multi, err := ui.NewMultiSpinner()
 	if err != nil {
 		log.Error("Failed to initialize UI: %s", err)
@@ -66,121 +108,173 @@ func Pull(ctx context.Context, opts PullOptions) {
 	eg, egCtx := errgroup.WithContext(ctx)
 	eg.SetLimit(10) // Concurrent pull limit
 
+	state := &pullState{}
 	for _, project := range projects {
-		projectPath := filepath.Join(opts.DevPath, project.Name)
+		proj := project
+		projectPath := filepath.Join(opts.DevPath, proj.Name)
 
-		for _, r := range project.Repos {
-			repoObj := r // capture loop variable
+		for _, r := range proj.Repos {
+			repoObj := r
 			eg.Go(func() error {
-				repoPath, err := repoObj.GetEffectivePath()
-				if err != nil {
-					mu.Lock()
-					failedCount++
-					failedRepos = append(failedRepos, repoPath)
-					mu.Unlock()
-					return nil
-				}
-
-				fullRepoPath := filepath.Join(projectPath, repoPath)
-
-				// Check if repo exists
-				if !repo.IsCloned(fullRepoPath) {
-					if opts.IsVerbose {
-						spinner := multi.AddSpinner(fmt.Sprintf("Skipping %s (not cloned)", repoPath))
-						spinner.Warning()
-					}
-					mu.Lock()
-					skippedCount++
-					skippedRepos = append(skippedRepos, repoPath)
-					mu.Unlock()
-					return nil
-				}
-
-				if opts.DryRun {
-					spinner := multi.AddSpinner(fmt.Sprintf("[DRY RUN] Would pull: %s", repoPath))
-					spinner.Success()
-					mu.Lock()
-					successCount++
-					mu.Unlock()
-					return nil
-				}
-
-				// Check for uncommitted changes
-				isDirty, err := opts.RepoClient.IsDirty(egCtx, fullRepoPath)
-				if err != nil {
-					spinner := multi.AddSpinner(fmt.Sprintf("Checking %s...", repoPath))
-					spinner.Fail(fmt.Sprintf("Failed to check status of %s: %s", repoPath, err))
-					mu.Lock()
-					failedCount++
-					failedRepos = append(failedRepos, repoPath)
-					mu.Unlock()
-					return nil
-				}
-
-				if isDirty {
-					spinner := multi.AddSpinner(fmt.Sprintf("Skipping %s (has uncommitted changes)", repoPath))
-					spinner.Warning()
-					mu.Lock()
-					dirtyCount++
-					dirtyRepos = append(dirtyRepos, repoPath)
-					mu.Unlock()
-					return nil
-				}
-
-				spinner := multi.AddSpinner(fmt.Sprintf("Pulling %s...", repoPath))
-				if err := opts.RepoClient.PullWithOptions(egCtx, fullRepoPath, opts.Force); err != nil {
-					// Check if it's just "already up to date"
-					if errors.Is(err, git.NoErrAlreadyUpToDate) {
-						spinner.Info(fmt.Sprintf("%s is already up to date", repoPath))
-						mu.Lock()
-						successCount++
-						mu.Unlock()
-						return nil
-					}
-					spinner.Fail(fmt.Sprintf("Failed to pull %s: %s", repoPath, err))
-					mu.Lock()
-					failedCount++
-					failedRepos = append(failedRepos, repoPath)
-					mu.Unlock()
-					return nil
-				}
-
-				spinner.Success(fmt.Sprintf("Pulled %s", repoPath))
-				mu.Lock()
-				successCount++
-				mu.Unlock()
+				pullOneRepo(egCtx, opts, proj.Name, projectPath, repoObj, multi, state)
 				return nil
 			})
 		}
 	}
 
 	_ = eg.Wait()
-	multi.Stop() // explicitly stop to flush output before summary logs
+	multi.Stop() // explicitly stop to flush output before prompts and summary logs
 
+	resolveClobberedRepos(
+		state.clobbered,
+		pullClobberPrompt,
+		func(item clobberedRepo) {
+			err := opts.RepoClient.PullWithOptions(ctx, item.fullRepoPath, true)
+			if errors.Is(err, git.NoErrAlreadyUpToDate) {
+				log.Info("%s is already up to date", item.repoPath)
+				state.recordSuccess()
+				return
+			}
+			if err != nil {
+				log.Error("Failed to pull %s: %s", item.repoPath, err)
+				state.recordFailure(item.repoPath)
+				return
+			}
+			log.Success("Pulled %s (overwrote local tags)", item.repoPath)
+			state.recordSuccess()
+		},
+		func(item clobberedRepo) {
+			state.recordFailure(item.repoPath)
+		},
+	)
+
+	printPullSummary(state)
+}
+
+func pullOneRepo(
+	ctx context.Context,
+	opts PullOptions,
+	projectName, projectPath string,
+	repoObj config.ProjectRepo,
+	multi *ui.MultiSpinner,
+	state *pullState,
+) {
+	repoPath, err := repoObj.GetEffectivePath()
+	if err != nil {
+		state.recordFailure(repoPath)
+		return
+	}
+
+	fullRepoPath := filepath.Join(projectPath, repoPath)
+	if !repo.IsCloned(fullRepoPath) {
+		if opts.IsVerbose {
+			spinner := multi.AddSpinner(fmt.Sprintf("Skipping %s (not cloned)", repoPath))
+			spinner.Warning()
+		}
+		state.recordSkipped(repoPath)
+		return
+	}
+
+	if opts.DryRun {
+		spinner := multi.AddSpinner(fmt.Sprintf("[DRY RUN] Would pull: %s", repoPath))
+		spinner.Success()
+		state.recordSuccess()
+		return
+	}
+
+	isDirty, err := opts.RepoClient.IsDirty(ctx, fullRepoPath)
+	if err != nil {
+		spinner := multi.AddSpinner(fmt.Sprintf("Checking %s...", repoPath))
+		spinner.Fail(fmt.Sprintf("Failed to check status of %s: %s", repoPath, err))
+		state.recordFailure(repoPath)
+		return
+	}
+
+	if isDirty {
+		spinner := multi.AddSpinner(fmt.Sprintf("Skipping %s (has uncommitted changes)", repoPath))
+		spinner.Warning()
+		state.recordDirty(repoPath)
+		return
+	}
+
+	spinner := multi.AddSpinner(fmt.Sprintf("Pulling %s...", repoPath))
+	err = opts.RepoClient.PullWithOptions(ctx, fullRepoPath, opts.Force)
+	if err == nil {
+		spinner.Success(fmt.Sprintf("Pulled %s", repoPath))
+		state.recordSuccess()
+		return
+	}
+	if errors.Is(err, git.NoErrAlreadyUpToDate) {
+		spinner.Info(fmt.Sprintf("%s is already up to date", repoPath))
+		state.recordSuccess()
+		return
+	}
+
+	if !opts.Force && isTagClobberError(err) {
+		if opts.Yes {
+			handlePullClobberAutoRetry(ctx, opts.RepoClient, fullRepoPath, repoPath, spinner, state)
+			return
+		}
+		spinner.Warning(fmt.Sprintf("Tag clobber detected for %s (pending confirmation)", repoPath))
+		state.recordClobbered(clobberedRepo{
+			projectName:  projectName,
+			repoPath:     repoPath,
+			fullRepoPath: fullRepoPath,
+		})
+		return
+	}
+
+	spinner.Fail(fmt.Sprintf("Failed to pull %s: %s", repoPath, err))
+	state.recordFailure(repoPath)
+}
+
+func handlePullClobberAutoRetry(
+	ctx context.Context,
+	client RepoClient,
+	fullRepoPath, repoPath string,
+	spinner ui.ProgressSpinner,
+	state *pullState,
+) {
+	retryErr := client.PullWithOptions(ctx, fullRepoPath, true)
+	if errors.Is(retryErr, git.NoErrAlreadyUpToDate) {
+		spinner.Info(fmt.Sprintf("%s is already up to date (overwrote local tags)", repoPath))
+		state.recordSuccess()
+		return
+	}
+	if retryErr != nil {
+		spinner.Fail(fmt.Sprintf("Failed to pull %s: %s", repoPath, retryErr))
+		state.recordFailure(repoPath)
+		return
+	}
+	spinner.Success(fmt.Sprintf("Pulled %s (overwrote local tags)", repoPath))
+	state.recordSuccess()
+}
+
+func printPullSummary(state *pullState) {
 	log.Info("")
 	log.Info(
 		"Pull complete: %d successful, %d skipped, %d dirty, %d failed",
-		successCount,
-		skippedCount,
-		dirtyCount,
-		failedCount,
+		state.successCount,
+		state.skippedCount,
+		state.dirtyCount,
+		state.failedCount,
 	)
 
-	if len(dirtyRepos) > 0 {
+	if len(state.dirtyRepos) > 0 {
 		log.Warn("Dirty repositories (skipped, require manual commit/stash):")
-		for _, r := range dirtyRepos {
+		for _, r := range state.dirtyRepos {
 			log.Warn("  - %s", r)
 		}
 	}
-	if len(skippedRepos) > 0 {
+	if len(state.skippedRepos) > 0 {
 		log.Warn("Skipped repositories (not cloned):")
-		for _, r := range skippedRepos {
+		for _, r := range state.skippedRepos {
 			log.Warn("  - %s", r)
 		}
 	}
-	if len(failedRepos) > 0 {
+	if len(state.failedRepos) > 0 {
 		log.Error("Failed repositories (require manual resolution):")
-		for _, r := range failedRepos {
+		for _, r := range state.failedRepos {
 			log.Error("  - %s", r)
 		}
 	}

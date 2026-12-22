@@ -6,12 +6,16 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/eng618/eng/internal/config"
 	"github.com/eng618/eng/internal/log"
+	"github.com/eng618/eng/internal/repo"
 	"github.com/eng618/eng/internal/ui"
 )
 
@@ -120,4 +124,125 @@ func TestSync(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestSync_TagClobber_Yes(t *testing.T) {
+	ui.DisableProgress = true
+
+	var buf bytes.Buffer
+	log.SetWriters(&buf, &buf)
+	defer log.ResetWriters()
+
+	oldConfirm := ConfirmPrompt
+	defer func() { ConfirmPrompt = oldConfirm }()
+	ConfirmPrompt = func(string, bool) (bool, error) {
+		t.Fatal("ConfirmPrompt must not be called when Yes is true")
+		return false, nil
+	}
+
+	tmpDir := t.TempDir()
+	projects := []config.Project{
+		{
+			Name: "TestProject",
+			Repos: []config.ProjectRepo{
+				{URL: "git@github.com:org/repo1.git"},
+				{URL: "git@github.com:org/repo2.git"},
+			},
+		},
+	}
+	for _, name := range []string{"repo1", "repo2"} {
+		require.NoError(t, os.MkdirAll(filepath.Join(tmpDir, "TestProject", name, ".git"), 0o755))
+	}
+
+	mockClient := &MockRepoClient{
+		FetchWithOptionsFunc: func(_ context.Context, _ string, force bool) error {
+			if !force {
+				return &repo.TagClobberError{Message: "would clobber existing tag"}
+			}
+			return nil
+		},
+		PullWithOptionsFunc: func(_ context.Context, path string, force bool) error {
+			if filepath.Base(path) == "repo2" && !force {
+				return &repo.TagClobberError{Message: "would clobber existing tag"}
+			}
+			return nil
+		},
+	}
+
+	Sync(context.Background(), SyncOptions{
+		Yes:        true,
+		DevPath:    tmpDir,
+		Projects:   projects,
+		RepoClient: mockClient,
+	})
+
+	out := buf.String()
+	assert.Contains(t, out, "Fetch: 2 successful, 0 failed")
+	assert.Contains(t, out, "Pull:  2 successful, 0 failed, 0 dirty, 0 skipped")
+}
+
+func TestSync_TagClobber_DeferredSequentialPrompts(t *testing.T) {
+	ui.DisableProgress = true
+
+	var buf bytes.Buffer
+	log.SetWriters(&buf, &buf)
+	defer log.ResetWriters()
+
+	tmpDir := t.TempDir()
+	projects := []config.Project{
+		{
+			Name: "TestProject",
+			Repos: []config.ProjectRepo{
+				{URL: "git@github.com:org/repo1.git"}, // fetch and pull conflicts both approved
+				{URL: "git@github.com:org/repo2.git"}, // fetch clobber -> declined -> fetch+pull fail
+				{URL: "git@github.com:org/repo3.git"}, // fetch ok -> pull clobber -> approved -> pull succeeds
+			},
+		},
+	}
+	for _, name := range []string{"repo1", "repo2", "repo3"} {
+		require.NoError(t, os.MkdirAll(filepath.Join(tmpDir, "TestProject", name, ".git"), 0o755))
+	}
+
+	mockClient := &MockRepoClient{
+		FetchWithOptionsFunc: func(_ context.Context, path string, force bool) error {
+			base := filepath.Base(path)
+			if (base == "repo1" || base == "repo2") && !force {
+				return &repo.TagClobberError{Message: "would clobber existing tag"}
+			}
+			return nil
+		},
+		PullWithOptionsFunc: func(_ context.Context, path string, force bool) error {
+			if !force {
+				return &repo.TagClobberError{Message: "would clobber existing tag"}
+			}
+			return nil
+		},
+	}
+
+	oldConfirm := ConfirmPrompt
+	defer func() { ConfirmPrompt = oldConfirm }()
+
+	var activePrompts atomic.Int32
+	var prompted []string
+	ConfirmPrompt = func(msg string, _ bool) (bool, error) {
+		assert.Equal(t, int32(1), activePrompts.Add(1))
+		defer activePrompts.Add(-1)
+		prompted = append(prompted, msg)
+		return !strings.Contains(msg, "repo2"), nil
+	}
+
+	Sync(context.Background(), SyncOptions{
+		DevPath:    tmpDir,
+		Projects:   projects,
+		RepoClient: mockClient,
+	})
+
+	out := buf.String()
+	assert.Contains(t, out, "Fetch: 2 successful, 1 failed")
+	assert.Contains(t, out, "Pull:  2 successful, 1 failed, 0 dirty, 0 skipped")
+	require.Len(t, prompted, 4)
+	assert.Contains(t, prompted[0], "fetch for TestProject/repo1")
+	assert.Contains(t, prompted[1], "fetch for TestProject/repo2")
+	assert.Contains(t, prompted[2], "pull for TestProject/repo1")
+	assert.Contains(t, prompted[3], "pull for TestProject/repo3")
 }

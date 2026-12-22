@@ -38,19 +38,19 @@ eng fmt [path] [flags]
 ### Options
 
 ```
-      --check           Verify formatting without modifying files (default behavior)
-  -c, --config string   Custom oxfmt config file (default uses @gv-tech/oxc-config style)
-      --diff            Show a colored diff of pending changes (implies check mode)
-  -h, --help            help for fmt
-      --runner string   JS runner: auto, npx, bun, oxfmt (default "auto")
-  -w, --write           Format files in place (default is check mode)
+      --check[=true|false]   Verify formatting without modifying files (default behavior)
+  -c, --config string        Custom oxfmt config file (default uses @gv-tech/oxc-config style)
+      --diff[=true|false]    Show a colored diff of pending changes (implies check mode)
+  -h, --help[=true|false]    help for fmt
+      --runner string        JS runner: auto, npx, bun, oxfmt (default "auto")
+  -w, --write[=true|false]   Format files in place (default is check mode)
 ```
 
 ### Options inherited from parent commands
 
 ```
-      --no-color   disable colored output (also respects NO_COLOR)
-  -v, --verbose    verbose output
+      --no-color[=true|false]   disable colored output (also respects NO_COLOR)
+  -v, --verbose[=true|false]    verbose output
 ```
 
 ### SEE ALSO
