@@ -34,7 +34,10 @@ Setup and sync pull automatically when the shared manifest exists. Fetch alone n
 Use `eng dotfiles sync --no-secrets` for Git only. The aliases restore and backup mean pull and push.
 Push asks for confirmation. Review the source file, project and names first. The bws CLI passes
 write values as process arguments. Use the Bitwarden web app on systems where process arguments
-may be visible to others. For static templates edit values in Bitwarden and pull.
+may be visible to others. Bulk pushes skip static templates and report the skipped files.
+A named push of a template key fails. Edit template values in Bitwarden and pull.
+With ENG 1.68.0, bulk push stops if the manifest includes templates. Use a named raw or env
+key outside the template prefix or edit values in Bitwarden instead.
 
 ## Register a secret
 

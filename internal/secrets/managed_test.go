@@ -74,3 +74,52 @@ func TestStaticEscaping(t *testing.T) {
 		}
 	}
 }
+
+func TestPushMixedTemplatesAndRaw(t *testing.T) {
+	t.Setenv("BWS_ACCESS_TOKEN", "fake")
+	old := bwsInvoke
+	defer func() { bwsInvoke = old }()
+	writes := 0
+	bwsInvoke = func(args ...string) ([]byte, error) {
+		if args[1] == "list" {
+			return []byte("[]"), nil
+		}
+		if args[1] != "create" || args[2] != "server/nas/password" {
+			t.Fatal("unexpected upload")
+		}
+		writes++
+		return []byte(`{"id":"fake"}`), nil
+	}
+	root := t.TempDir()
+	path := filepath.Join(root, "server.manifest")
+	if err := os.WriteFile(
+		path,
+		[]byte("@template:app.xml|server|app_key\n@raw:password|server/nas|password\n"),
+		0o600,
+	); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "password"), []byte("fake\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	m := Managed{
+		Root:    root,
+		Paths:   []string{path},
+		Project: "test",
+		Action:  "push",
+		Confirm: func(string) bool { return true },
+	}
+	for _, name := range []string{"", "server/nas/password"} {
+		m.Name = name
+		if err := m.Run(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	m.Name = "server/app_key"
+	if err := m.Run(); err == nil || !strings.Contains(err.Error(), "Bitwarden") {
+		t.Fatal("expected template edit instructions")
+	}
+	if writes != 2 {
+		t.Fatalf("expected two raw uploads, got %d", writes)
+	}
+}

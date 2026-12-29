@@ -117,8 +117,14 @@ func (m *Managed) prepare(entry DotfilesSecretsEntry, remote map[string]bwsSecre
 	rel, raw := strings.CutPrefix(entry.RelativeFile, "@raw:")
 	rel, static := strings.CutPrefix(rel, "@template:")
 	if static && m.Action == "push" {
-		if m.Name == "" || strings.HasPrefix(m.Name, entry.Prefix+"/") {
-			return fmt.Errorf("edit template secrets in Bitwarden for %s", rel)
+		if m.Name == "" {
+			fmt.Println("Skipping pull-only template", rel)
+			return nil
+		}
+		for _, key := range entry.Keys {
+			if m.Name == entry.Prefix+"/"+key {
+				return fmt.Errorf("edit template secrets in Bitwarden for %s", rel)
+			}
 		}
 		return nil
 	}
