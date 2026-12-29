@@ -47,7 +47,7 @@ var SyncCmd = &cobra.Command{
 
 		skip, _ := cmd.Flags().GetBool("no-secrets")
 		if !skip {
-			if err := manage(repoPath, worktreePath, "pull", "", true); err != nil {
+			if err := manage(repoPath, worktreePath, "pull", "", true, isVerbose); err != nil {
 				return fmt.Errorf("git updated; secrets incomplete: %w", err)
 			}
 		}

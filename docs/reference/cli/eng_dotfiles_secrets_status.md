@@ -2,8 +2,18 @@
 
 Compare managed files with Bitwarden without writing
 
+### Synopsis
+
+Compare managed secrets without writes. Reports all conflicts and missing credentials. Use -v to include matches.
+
 ```
 eng dotfiles secrets status [flags]
+```
+
+### Examples
+
+```
+  eng cfg secrets status -v
 ```
 
 ### Options

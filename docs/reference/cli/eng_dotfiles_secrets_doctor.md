@@ -2,8 +2,18 @@
 
 Check branch mappings, authentication, remote values and local conflicts
 
+### Synopsis
+
+Compare managed secrets without writes. Reports all conflicts and missing credentials. Use -v to include matches.
+
 ```
 eng dotfiles secrets doctor [flags]
+```
+
+### Examples
+
+```
+  eng cfg secrets doctor -v
 ```
 
 ### Options

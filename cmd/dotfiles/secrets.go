@@ -11,13 +11,15 @@ import (
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
 
+	"github.com/eng618/eng/internal/cmdutil"
 	"github.com/eng618/eng/internal/config"
 	"github.com/eng618/eng/internal/secrets"
+	"github.com/eng618/eng/internal/ui"
 )
 
 var (
-	manifest, root, project string
-	dry, force, fileStore   bool
+	manifest, root, project            string
+	dry, force, fileStore, interactive bool
 )
 
 var SecretsCmd = &cobra.Command{
@@ -25,6 +27,7 @@ var SecretsCmd = &cobra.Command{
 	Short: "Manage branch-specific Bitwarden secrets",
 	Long: `Run init once, then sync pulls secrets automatically. Use list to inspect mappings,
 status to preview updates and push to publish reviewed local changes.
+Use doctor -v for per-key checks. Sync applies safe changes and reports unresolved conflicts.
 Only project permissions restrict access. Branch names select files locally.`,
 	Example: "  eng dotfiles secrets init\n  eng dotfiles secrets pull --dry-run\n  eng dotfiles secrets push shared/wakatime/api_key",
 }
@@ -59,7 +62,7 @@ func init() {
 				if err != nil {
 					return err
 				}
-				return manage(repo, work, cmd.Name(), name, false)
+				return manage(repo, work, cmd.Name(), name, false, cmdutil.IsVerbose(cmd))
 			},
 		}
 		if a.alias != "" {
@@ -68,8 +71,18 @@ func init() {
 		switch a.name {
 		case "init":
 			c.Flags().BoolVar(&fileStore, "file", false, "Use ~/.config/eng/bws-token (0600)")
+		case "doctor", "status":
+			c.Long = "Compare managed secrets without writes. Reports all conflicts and missing credentials. Use -v to include matches."
+			c.Example = "  eng cfg secrets " + a.name + " -v"
 		case "pull":
-			c.Flags().BoolVar(&force, "force", false, "Replace locally changed managed fields")
+			c.Long = `Apply independent updates, preserving local conflicts. Use --interactive to choose
+whether to replace each conflict from Bitwarden. Keeping a local value never uploads it.
+Unresolved conflicts return a nonzero exit code even if other values were applied.`
+			c.Example = "  eng cfg secrets pull --dry-run\n  eng cfg secrets pull --interactive"
+			c.Flags().BoolVarP(&interactive, "interactive", "i", false, "Ask before replacing each local conflict")
+
+			c.Flags().BoolVar(&force, "force", false, "Replace all conflicting managed values and whole template files")
+			c.MarkFlagsMutuallyExclusive("interactive", "force")
 		case "push":
 			c.Use += " [secret-name]"
 			c.Args = cobra.MaximumNArgs(1)
@@ -78,7 +91,7 @@ func init() {
 	}
 }
 
-func manage(repo, work, action, name string, automatic bool) error {
+func manage(repo, work, action, name string, automatic, verbose bool) error {
 	if root != "" {
 		work = root
 	}
@@ -114,7 +127,23 @@ func manage(repo, work, action, name string, automatic bool) error {
 		}
 		defer os.Unsetenv("BWS_ACCESS_TOKEN")
 	}
-	return (secrets.Managed{Root: work, Project: project, Paths: paths, Action: action, Name: name, Dry: dry, Force: force, Confirm: func(q string) bool {
+	var resolve func(string, string) (bool, error)
+	if interactive && !automatic && !dry && action == "pull" {
+		if !term.IsTerminal(int(os.Stdin.Fd())) {
+			return errors.New("interactive pull requires a terminal")
+		}
+		resolve = func(rel, name string) (bool, error) {
+			return ui.Confirm(
+				fmt.Sprintf(
+					"%s — %s differs. Replace local with Bitwarden? No keeps local without uploading.",
+					rel,
+					name,
+				),
+				false,
+			)
+		}
+	}
+	return (secrets.Managed{Verbose: verbose, Resolve: resolve, Root: work, Project: project, Paths: paths, Action: action, Name: name, Dry: dry, Force: force, Confirm: func(q string) bool {
 		fmt.Print(q + " [y/N] ")
 		var answer string
 		_, err := fmt.Scanln(&answer)

@@ -6,6 +6,7 @@ Manage branch-specific Bitwarden secrets
 
 Run init once, then sync pulls secrets automatically. Use list to inspect mappings,
 status to preview updates and push to publish reviewed local changes.
+Use doctor -v for per-key checks. Sync applies safe changes and reports unresolved conflicts.
 Only project permissions restrict access. Branch names select files locally.
 
 ### Examples

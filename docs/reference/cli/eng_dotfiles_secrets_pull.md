@@ -2,15 +2,29 @@
 
 Refresh local files from Bitwarden, preserving local edits
 
+### Synopsis
+
+Apply independent updates, preserving local conflicts. Use --interactive to choose
+whether to replace each conflict from Bitwarden. Keeping a local value never uploads it.
+Unresolved conflicts return a nonzero exit code even if other values were applied.
+
 ```
 eng dotfiles secrets pull [flags]
+```
+
+### Examples
+
+```
+  eng cfg secrets pull --dry-run
+  eng cfg secrets pull --interactive
 ```
 
 ### Options
 
 ```
-      --force[=true|false]   Replace locally changed managed fields
-  -h, --help[=true|false]    help for pull
+      --force[=true|false]         Replace all conflicting managed values and whole template files
+  -h, --help[=true|false]          help for pull
+  -i, --interactive[=true|false]   Ask before replacing each local conflict
 ```
 
 ### Options inherited from parent commands

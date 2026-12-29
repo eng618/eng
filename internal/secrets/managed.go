@@ -9,6 +9,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/eng618/eng/internal/log"
 )
 
 func atomicWrite(path string, data []byte) error {
@@ -54,6 +56,9 @@ func safeTarget(root, rel string) (string, error) {
 }
 
 type Managed struct {
+	Verbose                     bool
+	Resolve                     func(rel, name string) (bool, error)
+	issues, current, updates    int
 	seen                        map[string]bool
 	changes                     []func() error
 	matched                     bool
@@ -99,8 +104,8 @@ func (m Managed) Run() error {
 	if m.Action == "push" && m.Name != "" && !m.matched {
 		return errors.New("unknown secret")
 	}
-	if m.Dry || len(m.changes) == 0 {
-		return nil
+	if m.Dry || len(m.changes) == 0 || (m.Action == "push" && m.issues > 0) {
+		return m.report()
 	}
 	if m.Action == "push" && (m.Confirm == nil || !m.Confirm("Upload listed secrets?")) {
 		return errors.New("upload canceled")
@@ -110,7 +115,7 @@ func (m Managed) Run() error {
 			return err
 		}
 	}
-	return nil
+	return m.report()
 }
 
 func (m *Managed) prepare(entry DotfilesSecretsEntry, remote map[string]bwsSecret, project string) error {
@@ -118,7 +123,7 @@ func (m *Managed) prepare(entry DotfilesSecretsEntry, remote map[string]bwsSecre
 	rel, static := strings.CutPrefix(rel, "@template:")
 	if static && m.Action == "push" {
 		if m.Name == "" {
-			fmt.Println("Skipping pull-only template", rel)
+			log.Verbose(m.Verbose, "Skipping pull-only template %s", rel)
 			return nil
 		}
 		for _, key := range entry.Keys {
@@ -151,6 +156,9 @@ func (m *Managed) prepare(entry DotfilesSecretsEntry, remote map[string]bwsSecre
 		return err
 	}
 
+	if !raw && !static && m.Action != "push" {
+		return m.planEnv(entry, remote, target, local, missing)
+	}
 	return m.planValues(entry, remote, project, rel, target, raw, static, missing, local)
 }
 
@@ -161,55 +169,25 @@ func (m *Managed) planValues(
 	raw, static, missing bool,
 	local []byte,
 ) error {
-	var err error
-	values := map[string]string{}
-	if !missing && !raw && !static {
-		values, err = readEnvValues(target)
-		if err != nil {
-			return err
-		}
+	if m.Action == "push" {
+		return m.planPush(entry, remote, project, rel, raw, missing, local)
 	}
-	if raw {
-		values[entry.Keys[0]] = strings.TrimSuffix(string(local), "\n")
-	}
+	before := m.issues
 	replacements := map[string]string{}
 	for _, key := range entry.Keys {
 		name := entry.Prefix + "/" + key
 		s, exists := remote[name]
-		if m.Action == "push" {
-			if m.Name != "" && name != m.Name {
-				continue
-			}
-			m.matched = true
-			v := values[key]
-			if strings.TrimSpace(v) == "" {
-				return fmt.Errorf("missing local %s", name)
-			}
-			if exists && s.Value == v {
-				continue
-			}
-			if strings.ContainsAny(v, "\r\n\x00") {
-				return fmt.Errorf("invalid value for %s", name)
-			}
-			fmt.Println("Upload", name, "from", rel, "to project", project)
-			m.changes = append(m.changes, func() error {
-				if exists {
-					return editBWSSecret(s.ID, project, v)
-				}
-				_, e := createBWSSecret(name, v, project)
-				return e
-			})
+		if !exists || s.Value == "" {
+			m.issue(rel, name, "missing in Bitwarden")
 			continue
 		}
-		if !exists || s.Value == "" {
-			return fmt.Errorf("missing secret %s", name)
-		}
 		if !static && strings.ContainsAny(s.Value, "\r\n\x00") {
-			return fmt.Errorf("invalid single-line value for %s", name)
+			m.issue(rel, name, "invalid single-line value")
+			continue
 		}
 		replacements[key] = s.Value
 	}
-	if m.Action == "push" {
+	if before != m.issues {
 		return nil
 	}
 	var data []byte
@@ -222,40 +200,50 @@ func (m *Managed) planValues(
 		if e != nil {
 			return fmt.Errorf("%s: %w", rel, e)
 		}
-	} else if raw {
-		data = []byte(replacements[entry.Keys[0]] + "\n")
 	} else {
-		base := target
-		if missing {
-			base, err = safeTarget(m.Root, rel+".example")
-			if err != nil {
-				return err
-			}
-		}
-		rendered, e := renderEnvTemplate(base, replacements)
-		if e != nil {
-			return e
-		}
-		data = []byte(rendered)
+		data = []byte(replacements[entry.Keys[0]] + "\n")
 	}
-
-	return m.planWrite(rel, target, missing, data, local)
-}
-
-func (m *Managed) planWrite(rel, target string, missing bool, data, local []byte) error {
-	state, err := safeTarget(m.Root, fmt.Sprintf(".local/state/eng/dotfiles/%x", sha256.Sum256([]byte(rel))))
+	state, prior, err := m.state(rel)
 	if err != nil {
 		return err
 	}
-	prior, _ := os.ReadFile(state)
-	same := bytes.Equal(local, data)
-	if !missing && !same && !m.Force && !hmac.Equal(prior, fingerprint(local)) {
-		return fmt.Errorf("local changes in %s; review then push or pull --force", rel)
+	name := entry.Prefix + "/" + entry.Keys[0]
+	if static {
+		name = "rendered template"
 	}
-	if same {
-		fmt.Println("Current", rel)
-	} else {
-		fmt.Println("Update", rel)
+	if !missing && !bytes.Equal(local, data) && !hmac.Equal(prior, fingerprint(local)) {
+		ok, e := m.accept(rel, name)
+		if e != nil {
+			return e
+		}
+		if !ok {
+			m.issue(rel, name, "local file differs")
+			return nil
+		}
+	}
+	m.queueWrite(rel, target, missing, local, data, state, fingerprint(data), false)
+	return nil
+}
+
+func (m *Managed) queueWrite(
+	rel, target string,
+	missing bool,
+	local, data []byte,
+	state string,
+	metadata []byte,
+	unresolved bool,
+) {
+	same := !missing && bytes.Equal(local, data)
+	if same && !unresolved {
+		m.current++
+		log.Verbose(m.Verbose, "Current %s", rel)
+	} else if !same {
+		m.updates++
+		if missing {
+			log.Verbose(m.Verbose || m.Dry, "Create %s", rel)
+		} else {
+			log.Verbose(m.Verbose || m.Dry, "Update %s", rel)
+		}
 	}
 	if m.Action == "pull" {
 		m.changes = append(m.changes, func() error {
@@ -270,7 +258,57 @@ func (m *Managed) planWrite(rel, target string, missing bool, data, local []byte
 			} else if e = os.Chmod(target, 0o600); e != nil {
 				return e
 			}
-			return atomicWrite(state, fingerprint(data))
+			return atomicWrite(state, metadata)
+		})
+	}
+}
+
+func (m *Managed) planPush(
+	entry DotfilesSecretsEntry,
+	remote map[string]bwsSecret,
+	project, rel string,
+	raw, missing bool,
+	local []byte,
+) error {
+	p := newEnvPlan(rel, local, local, nil, missing)
+	for _, key := range entry.Keys {
+		name := entry.Prefix + "/" + key
+		s, exists := remote[name]
+
+		if m.Name != "" && name != m.Name {
+			continue
+		}
+		m.matched = true
+		v, found, duplicate := p.value(key)
+		if raw {
+			v, found, duplicate = strings.TrimSuffix(string(local), "\n"), !missing, false
+		}
+		if duplicate {
+			m.issue(rel, name, "duplicate local assignments")
+			continue
+		}
+		if strings.TrimSpace(v) == "" {
+			if found {
+				m.issue(rel, name, "local value is empty")
+			} else {
+				m.issue(rel, name, "missing locally")
+			}
+			continue
+		}
+		if exists && s.Value == v {
+			m.detail(rel, name, "matches")
+			continue
+		}
+		if strings.ContainsAny(v, "\r\n\x00") {
+			return fmt.Errorf("invalid value for %s", name)
+		}
+		log.Message("Upload %s from %s to project %s", name, rel, project)
+		m.changes = append(m.changes, func() error {
+			if exists {
+				return editBWSSecret(s.ID, project, v)
+			}
+			_, e := createBWSSecret(name, v, project)
+			return e
 		})
 	}
 	return nil

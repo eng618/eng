@@ -62,8 +62,21 @@ in the adjacent .tmpl file. In XML place it in element text. Only register trust
 ## Recover from a failure
 
 Git may already have updated. Check `bws --version`, network access, the live branch and project grants.
-Run doctor and retry pull. Missing values stop rendering before writes. Writes are atomic per file.
-A changed file or token can trigger a conflict because ENG compares keyed file fingerprints under
-`~/.local/state/eng/dotfiles`. Review the local file privately. Push the desired local value or
-preview `eng dotfiles secrets pull --force --dry-run` before repeating without --dry-run to accept
-Bitwarden values. Force applies to all selected files. Reopen the shell or reload affected services.
+Run `eng cfg secrets doctor` for a read-only summary. Add `-v` for matching keys and file details.
+Diagnostics never print values. Check all reported issues before choosing a resolution.
+
+- For a missing assignment, pull adds the Bitwarden value. An existing empty or different assignment
+  without a trusted baseline requires a choice. Duplicate assignments must be fixed manually.
+- Use `eng cfg secrets pull --interactive` to decide per conflict. Yes accepts Bitwarden and No keeps
+  local without uploading. To publish a local value, use `eng cfg secrets push prefix/KEY` explicitly.
+- Missing remote values never overwrite local values. A new file with missing required secrets is
+  skipped. Existing env files can receive independent updates while conflicting keys stay unchanged.
+- Sync and pull apply safe changes and return a nonzero status for unresolved issues. Doctor, status
+  and dry runs never change files or prompt. A failed push preflight prevents all uploads.
+
+ENG stores keyed fingerprints under `~/.local/state/eng/dotfiles`. The first pull upgrades matching
+legacy file fingerprints to per-key records for assignment files. Changing the machine token may
+require review. Assignment values are compared literally, including quotes. Raw files and rendered
+templates are compared as whole files. Back up application-managed changes before replacing them.
+Use `eng cfg secrets pull --force --dry-run` to preview broad replacement. Force affects every
+selected conflict, including entire template files. Reopen the shell or reload affected services.
