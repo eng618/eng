@@ -229,3 +229,56 @@ func ResolveGitLabToken() (token, source string, err error) {
 		"no GitLab token: set GITLAB_TOKEN, configure a bitwarden item, or run `eng config secrets migrate`",
 	)
 }
+
+// DotfilesToken resolves a separately provisioned bootstrap credential.
+func DotfilesToken() (string, error) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", err
+	}
+	path := home + "/.config/eng/bws-token"
+	if info, e := os.Lstat(path); e == nil {
+		if !info.Mode().IsRegular() || info.Mode().Perm()&0o077 != 0 {
+			return "", fmt.Errorf("unsafe token permissions")
+		}
+		data, e := os.ReadFile(path)
+		return strings.TrimSpace(string(data)), e
+	}
+	return keychainGet(KeychainService, "dotfiles-bws")
+}
+
+// SaveDotfilesToken stores a validated machine token outside tracked configuration.
+func SaveDotfilesToken(value string, file bool) error {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return err
+	}
+	dir := home + "/.config/eng"
+	path := dir + "/bws-token"
+	if !file {
+		if _, e := os.Lstat(path); e == nil {
+			return fmt.Errorf("move existing token file before switching to keychain")
+		}
+		if keychainSet(KeychainService, "dotfiles-bws", value) != nil {
+			return fmt.Errorf("keychain unavailable; try init --file")
+		}
+		return nil
+	}
+	if err = os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	f, err := os.CreateTemp(dir, ".token-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(f.Name())
+	_, err = f.WriteString(value)
+	ce := f.Close()
+	if err != nil {
+		return err
+	}
+	if ce != nil {
+		return ce
+	}
+	return os.Rename(f.Name(), path)
+}

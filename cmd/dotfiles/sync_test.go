@@ -14,7 +14,9 @@ import (
 func TestSyncCmd_MissingConfig(t *testing.T) {
 	viper.Reset()
 	cmd := &cobra.Command{}
-	SyncCmd.Run(cmd, []string{})
+	if err := SyncCmd.RunE(cmd, nil); err == nil {
+		t.Fatal("expected failure")
+	}
 }
 
 func TestSyncCmd_FetchThenPull(t *testing.T) {
@@ -56,9 +58,13 @@ func TestSyncCmd_FetchThenPull(t *testing.T) {
 	cmd := &cobra.Command{}
 	cmd.SetContext(context.Background())
 	// First run: fetch ok, pull fails
-	SyncCmd.Run(cmd, []string{})
+	if err := SyncCmd.RunE(cmd, nil); err == nil {
+		t.Fatal("expected failure")
+	}
 	// Second run: fetch ok, pull succeeds, submodules updated
-	SyncCmd.Run(cmd, []string{})
+	if err := SyncCmd.RunE(cmd, nil); err != nil {
+		t.Fatal(err)
+	}
 
 	if len(calls) < 4 {
 		t.Fatalf("expected at least 4 calls, got %v", calls)

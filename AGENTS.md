@@ -43,3 +43,7 @@
 - `testify`, table-driven tests. For log assertions: `log.SetWriters(&buf, &buf)` + `defer log.ResetWriters()`.
 - Tests touching spinners/progress must set `ui.DisableProgress = true`.
 - `task build` drops a `./eng` binary in the repo root (gitignored) — don't commit it.
+
+## Dotfiles secrets
+
+Keep command help and docs/how-to/dotfiles-secrets.md aligned. Test with fake values and temporary roots. Never log token values or raw bws output.

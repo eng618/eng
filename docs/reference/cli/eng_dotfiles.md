@@ -33,7 +33,7 @@ eng dotfiles [flags]
 * [eng dotfiles diff](eng_dotfiles_diff.md)	 - show local dotfiles changes
 * [eng dotfiles fetch](eng_dotfiles_fetch.md)	 - fetch your local bare repository
 * [eng dotfiles install](eng_dotfiles_install.md)	 - Install dotfiles from a bare git repository
-* [eng dotfiles secrets](eng_dotfiles_secrets.md)	 - Backup and restore dotfiles env secrets via Bitwarden Secrets Manager
+* [eng dotfiles secrets](eng_dotfiles_secrets.md)	 - Manage branch-specific Bitwarden secrets
 * [eng dotfiles status](eng_dotfiles_status.md)	 - check the status of your dotfiles repository
 * [eng dotfiles sync](eng_dotfiles_sync.md)	 - sync your local bare repository
 

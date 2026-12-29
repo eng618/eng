@@ -4,7 +4,7 @@ sync your local bare repository
 
 ### Synopsis
 
-This command fetches and pulls in remote changes to the local bare dot repository.
+This command fetches and pulls in remote changes, then pulls managed Bitwarden secrets. Use --no-secrets for Git only.
 
 ```
 eng dotfiles sync [flags]
@@ -13,7 +13,8 @@ eng dotfiles sync [flags]
 ### Options
 
 ```
-  -h, --help[=true|false]   help for sync
+  -h, --help[=true|false]         help for sync
+      --no-secrets[=true|false]   Skip Bitwarden refresh
 ```
 
 ### Options inherited from parent commands

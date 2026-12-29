@@ -119,9 +119,9 @@ eng git sync-all
 # Install dotfiles from your repo
 eng dotfiles install
 
-# Backup or restore manifest-managed dotfiles secrets
-eng dotfiles secrets backup
-eng dotfiles secrets restore
+# Configure Bitwarden once and refresh local credentials
+eng dotfiles secrets init
+eng dotfiles secrets pull
 
 # Optional: run SSH setup directly if you want to prepare keys first
 eng ssh setup
@@ -146,29 +146,9 @@ eng ssh setup
 
 ### Dotfiles Secrets
 
-`eng dotfiles secrets` turns the manifest-driven `bws` backup and restore flow into a first-class CLI feature.
-
-By default it looks for the manifest at `$HOME/bin/secrets/server.manifest` using the configured dotfiles
-worktree, and restores files relative to that worktree. The Bitwarden Secrets Manager project UUID can come
-from `--project-id`, `BWS_PROJECT_ID`, or the manifest comment header.
-
-```sh
-# Backup managed env values into Bitwarden Secrets Manager
-eng dotfiles secrets backup
-
-# Restore env files from their tracked .example templates
-eng dotfiles secrets restore
-
-# Validate manifest/template/secret consistency
-eng dotfiles secrets doctor
-```
-
-`eng setup dotfiles` now runs `eng dotfiles secrets restore` automatically after install when:
-
-- the manifest exists at the configured dotfiles worktree (`bin/secrets/server.manifest`)
-- `BWS_ACCESS_TOKEN` is set
-
-If those prerequisites are not met, the restore step is skipped safely.
+Run `eng dotfiles secrets init` once, then `eng dotfiles sync` refreshes branch-specific files.
+Use `eng dotfiles secrets status` to preview changes and `eng dotfiles secrets push` for an explicit upload.
+See [Bitwarden setup and recovery](docs/how-to/dotfiles-secrets.md).
 
 ### Available Commands
 

@@ -67,12 +67,13 @@ func setupDotfiles(verbose bool) error {
 
 func maybeRestoreDotfilesSecrets(exe string, verbose bool) error {
 	manifestPath := filepath.Join(resolveDotfilesWorktreePath(), "bin", "secrets", "server.manifest")
-	if _, err := stat(manifestPath); err != nil {
+	_, sharedErr := stat(filepath.Join(resolveDotfilesWorktreePath(), "bin", "secrets", "shared.manifest"))
+	if _, err := stat(manifestPath); sharedErr != nil && err != nil {
 		log.Verbose(verbose, "Skipping dotfiles secrets restore, manifest not found: %s", manifestPath)
 		return nil
 	}
 
-	if strings.TrimSpace(os.Getenv("BWS_ACCESS_TOKEN")) == "" {
+	if sharedErr != nil && strings.TrimSpace(os.Getenv("BWS_ACCESS_TOKEN")) == "" {
 		log.Warn("Skipping dotfiles secrets restore: BWS_ACCESS_TOKEN is not set")
 		log.Message("Run manually after exporting BWS_ACCESS_TOKEN: eng dotfiles secrets restore")
 		return nil
@@ -80,6 +81,9 @@ func maybeRestoreDotfilesSecrets(exe string, verbose bool) error {
 
 	log.Start("Restoring dotfiles secrets...")
 	args := []string{"dotfiles", "secrets", "restore", "--manifest", manifestPath}
+	if sharedErr == nil {
+		args = []string{"dotfiles", "secrets", "pull"}
+	}
 	if verbose {
 		args = append(args, "-v")
 	}

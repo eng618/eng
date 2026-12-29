@@ -1,6 +1,6 @@
 ## eng dotfiles secrets doctor
 
-Validate manifest templates and Bitwarden Secrets Manager values
+Check branch mappings, authentication, remote values and local conflicts
 
 ```
 eng dotfiles secrets doctor [flags]
@@ -16,14 +16,15 @@ eng dotfiles secrets doctor [flags]
 
 ```
       --config string           config file (default is $HOME/.eng.yaml)
-      --manifest string         Path to the dotfiles secrets manifest
+      --dry-run[=true|false]    Preview without writing
+      --manifest string         Use a single manifest instead of branch defaults
       --no-color[=true|false]   disable colored output (also respects NO_COLOR)
-      --project-id string       Bitwarden Secrets Manager project ID override
-      --root string             Root path for manifest-relative env files
+      --project-id string       Override the Bitwarden project
+      --root string             Override the destination worktree
   -v, --verbose[=true|false]    verbose output
 ```
 
 ### SEE ALSO
 
-* [eng dotfiles secrets](eng_dotfiles_secrets.md)	 - Backup and restore dotfiles env secrets via Bitwarden Secrets Manager
+* [eng dotfiles secrets](eng_dotfiles_secrets.md)	 - Manage branch-specific Bitwarden secrets
 

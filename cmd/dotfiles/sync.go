@@ -18,8 +18,8 @@ import (
 var SyncCmd = &cobra.Command{
 	Use:   "sync",
 	Short: "sync your local bare repository",
-	Long:  `This command fetches and pulls in remote changes to the local bare dot repository.`,
-	Run: func(cmd *cobra.Command, args []string) {
+	Long:  `This command fetches and pulls in remote changes, then pulls managed Bitwarden secrets. Use --no-secrets for Git only.`,
+	RunE: func(cmd *cobra.Command, args []string) error {
 		headerStyle := lipgloss.NewStyle().
 			Bold(true).
 			Foreground(theme.Primary).
@@ -32,8 +32,7 @@ var SyncCmd = &cobra.Command{
 
 		repoPath, worktreePath, err := getDotfilesConfig()
 		if err != nil || repoPath == "" {
-			log.Error("Dotfiles repository path is not set in configuration")
-			return
+			return fmt.Errorf("dotfiles repository path is not set in configuration")
 		}
 		log.Verbose(isVerbose, "Repository path: %s", repoPath)
 		log.Verbose(isVerbose, "Worktree path:   %s", worktreePath)
@@ -43,10 +42,18 @@ var SyncCmd = &cobra.Command{
 			ctx = context.Background()
 		}
 		if err = dotfiles.SyncRepo(ctx, repoPath, worktreePath, isVerbose); err != nil {
-			log.Error("Sync failed: %v", err)
-			return
+			return fmt.Errorf("sync failed: %w", err)
 		}
 
+		skip, _ := cmd.Flags().GetBool("no-secrets")
+		if !skip {
+			if err := manage(repoPath, worktreePath, "pull", "", true); err != nil {
+				return fmt.Errorf("git updated; secrets incomplete: %w", err)
+			}
+		}
 		theme.SuccessMessage("Dotfiles synced successfully.")
+		return nil
 	},
 }
+
+func init() { SyncCmd.Flags().Bool("no-secrets", false, "Skip Bitwarden refresh") }

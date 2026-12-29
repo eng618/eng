@@ -437,6 +437,9 @@ func listBWSSecretsByKey(projectID string) (map[string]bwsSecret, error) {
 
 	byKey := make(map[string]bwsSecret, len(secrets))
 	for _, secret := range secrets {
+		if _, ok := byKey[secret.Key]; ok {
+			return nil, errors.New("duplicate Bitwarden secret name")
+		}
 		byKey[secret.Key] = secret
 	}
 	return byKey, nil
@@ -467,8 +470,6 @@ func editBWSSecret(secretID, projectID, value string) error {
 }
 
 func invokeBWSWithRetry(args ...string) ([]byte, error) {
-	var lastOutput []byte
-	var lastErr error
 
 	for attempt := 0; attempt < dotfilesSecretsRetries; attempt++ {
 		output, err := bwsInvoke(args...)
@@ -476,8 +477,6 @@ func invokeBWSWithRetry(args ...string) ([]byte, error) {
 			return output, nil
 		}
 
-		lastOutput = output
-		lastErr = err
 		if !isBWSRateLimit(output) || attempt == dotfilesSecretsRetries-1 {
 			break
 		}
@@ -487,11 +486,7 @@ func invokeBWSWithRetry(args ...string) ([]byte, error) {
 		sleepFn(delay)
 	}
 
-	trimmed := strings.TrimSpace(string(lastOutput))
-	if trimmed != "" {
-		return nil, fmt.Errorf("bws %s failed: %w: %s", strings.Join(args, " "), lastErr, trimmed)
-	}
-	return nil, fmt.Errorf("bws %s failed: %w", strings.Join(args, " "), lastErr)
+	return nil, errors.New("bitwarden request failed; check authentication, permissions and connectivity")
 }
 
 func defaultBWSInvoke(args ...string) ([]byte, error) {
