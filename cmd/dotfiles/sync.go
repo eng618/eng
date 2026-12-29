@@ -25,7 +25,7 @@ var SyncCmd = &cobra.Command{
 			Foreground(theme.Primary).
 			MarginBottom(1)
 		if !ui.DisableProgress {
-			fmt.Fprintln(log.Out, headerStyle.Render("🔄 Syncing Dotfiles Repository"))
+			log.Message("%s", headerStyle.Render("🔄 Syncing Dotfiles Repository"))
 		}
 
 		isVerbose := cmdutil.IsVerbose(cmd)

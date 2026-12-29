@@ -1,7 +1,12 @@
 package bitwarden
 
 import (
+	"bytes"
+	"os/exec"
+	"strings"
 	"testing"
+
+	"github.com/eng618/eng/internal/log"
 )
 
 func TestHasSSHKeyData(t *testing.T) {
@@ -155,5 +160,24 @@ func TestExtractSSHKeyFromItem(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestUnlockCapturesSessionPrivately(t *testing.T) {
+	t.Setenv("BW_MASTER_PASSWORD_ENG", "fake-password")
+	var output bytes.Buffer
+	log.SetWriters(&output, &output)
+	defer log.ResetWriters()
+	original := execCommand
+	defer func() { execCommand = original }()
+	execCommand = func(_ string, _ ...string) *exec.Cmd {
+		return exec.Command("sh", "-c", "echo fake-session; echo fake-diagnostic >&2")
+	}
+	session, err := unlockBitwardenVault()
+	if err != nil || session != "fake-session" {
+		t.Fatal("failed to capture session")
+	}
+	if strings.Contains(output.String(), "fake-") {
+		t.Fatal("unlock output entered logs")
 	}
 }

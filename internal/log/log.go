@@ -89,6 +89,29 @@ func stripANSI(s string) string {
 	return ansiRegex.ReplaceAllString(s, "")
 }
 
+// Console writes formatted terminal output without adding a newline or copying
+// potentially sensitive data (shell exports, diffs, JSON) to the session log.
+func Console(format string, args ...any) {
+	mu.Lock()
+	defer mu.Unlock()
+	_, _ = fmt.Fprintf(Out, format, args...)
+}
+
+// WriteConsole preserves write errors for callers streaming sensitive terminal output.
+func WriteConsole(text string) error {
+	mu.Lock()
+	defer mu.Unlock()
+	_, err := io.WriteString(Out, text)
+	return err
+}
+
+// Prompt writes a prompt to stderr without logging it or interfering with stdout.
+func Prompt(text string) {
+	mu.Lock()
+	defer mu.Unlock()
+	_, _ = io.WriteString(Err, text)
+}
+
 // Message prints a formatted message to the configured Out writer.
 func Message(format string, a ...any) {
 	mu.Lock()

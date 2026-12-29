@@ -1,7 +1,6 @@
 package project
 
 import (
-	"fmt"
 	"os"
 
 	"github.com/charmbracelet/lipgloss"
@@ -39,7 +38,7 @@ Example:
 			Foreground(theme.Primary).
 			MarginBottom(1)
 		if !ui.DisableProgress {
-			fmt.Fprintln(log.Out, headerStyle.Render("🔄 Syncing Project Repositories"))
+			log.Message("%s", headerStyle.Render("🔄 Syncing Project Repositories"))
 		}
 
 		gitCfg := config.GetGitConfig()

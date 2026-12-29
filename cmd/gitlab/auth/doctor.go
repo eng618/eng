@@ -33,7 +33,7 @@ var doctorCmd = &cobra.Command{
 			Foreground(theme.Primary).
 			MarginBottom(1)
 		if !ui.DisableProgress {
-			fmt.Fprintln(log.Out, headerStyle.Render("🩺 GitLab Auth Diagnostic Doctor"))
+			log.Message("%s", headerStyle.Render("🩺 GitLab Auth Diagnostic Doctor"))
 		}
 
 		// Check glab is installed

@@ -58,7 +58,7 @@ func runDoctor() error {
 		MarginBottom(1)
 
 	if !ui.DisableProgress {
-		fmt.Fprintln(log.Out, headerStyle.Render("🩺 eng Workstation Diagnostics"))
+		log.Message("%s", headerStyle.Render("🩺 eng Workstation Diagnostics"))
 	} else {
 		log.Info("eng Workstation Diagnostics")
 	}
@@ -126,7 +126,7 @@ func checkTools() bool {
 	}
 
 	if !ui.DisableProgress {
-		fmt.Fprintln(log.Out, theme.InfoBox.Render(strings.Join(cardLines, "\n")))
+		log.Console("%s\n", theme.InfoBox.Render(strings.Join(cardLines, "\n")))
 	} else {
 		for _, l := range cardLines {
 			log.Message("%s", l)
@@ -247,7 +247,7 @@ func checkConfigPaths() {
 	}
 
 	if !ui.DisableProgress {
-		fmt.Fprintln(log.Out, theme.InfoBox.Render(strings.Join(cardLines, "\n")))
+		log.Console("%s\n", theme.InfoBox.Render(strings.Join(cardLines, "\n")))
 	} else {
 		for _, l := range cardLines {
 			log.Message("%s", l)
@@ -327,7 +327,7 @@ func checkTelemetry() {
 	}
 
 	if !ui.DisableProgress {
-		fmt.Fprintln(log.Out, theme.InfoBox.Render(strings.Join(cardLines, "\n")))
+		log.Console("%s\n", theme.InfoBox.Render(strings.Join(cardLines, "\n")))
 	} else {
 		for _, l := range cardLines {
 			log.Message("%s", l)
@@ -366,7 +366,7 @@ func checkVersionStatus() {
 	}
 
 	if !ui.DisableProgress {
-		fmt.Fprintln(log.Out, theme.InfoBox.Render(strings.Join(cardLines, "\n")))
+		log.Console("%s\n", theme.InfoBox.Render(strings.Join(cardLines, "\n")))
 	} else {
 		for _, l := range cardLines {
 			log.Message("%s", l)

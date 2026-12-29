@@ -28,7 +28,7 @@ var upCmd = &cobra.Command{
 			Foreground(theme.Primary).
 			MarginBottom(1)
 		if !ui.DisableProgress {
-			fmt.Fprintln(log.Out, headerStyle.Render("🚀 Starting Docker Compose Stacks"))
+			log.Message("%s", headerStyle.Render("🚀 Starting Docker Compose Stacks"))
 		}
 
 		if len(args) == 0 && !allFlagUp {

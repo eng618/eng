@@ -1,8 +1,6 @@
 package compose
 
 import (
-	"fmt"
-
 	"github.com/charmbracelet/lipgloss"
 	"github.com/spf13/cobra"
 
@@ -37,7 +35,7 @@ Use the --volumes (-v) flag to also prune unused anonymous volumes.`,
 			Foreground(theme.Primary).
 			MarginBottom(1)
 		if !ui.DisableProgress {
-			fmt.Fprintln(log.Out, headerStyle.Render("🧹 Docker & Compose Storage Prune"))
+			log.Message("%s", headerStyle.Render("🧹 Docker & Compose Storage Prune"))
 		}
 
 		isVerbose := cmdutil.IsVerbose(cmd)
@@ -67,7 +65,7 @@ Use the --volumes (-v) flag to also prune unused anonymous volumes.`,
 		if report != nil {
 			summary := report.RenderSummaryTable()
 			if summary != "" {
-				fmt.Fprintln(log.Out, summary)
+				log.Console("%s\n", summary)
 			}
 		}
 
@@ -77,7 +75,8 @@ Use the --volumes (-v) flag to also prune unused anonymous volumes.`,
 
 func init() {
 	cleanCmd.Flags().BoolVarP(&allFlagClean, "all", "a", false, "Prune all unused images regardless of age")
-	cleanCmd.Flags().StringVarP(&olderThanFlagClean, "older-than", "o", "168h", "Prune unused images older than duration (e.g. 168h, 72h)")
+	cleanCmd.Flags().
+		StringVarP(&olderThanFlagClean, "older-than", "o", "168h", "Prune unused images older than duration (e.g. 168h, 72h)")
 	cleanCmd.Flags().BoolVarP(&buildCacheFlagClean, "build-cache", "b", true, "Prune BuildKit / Docker build cache")
 	cleanCmd.Flags().BoolVar(&volumesFlagClean, "volumes", false, "Prune unused Docker anonymous volumes")
 	cleanCmd.Flags().BoolVarP(&dryRunFlagClean, "dry-run", "n", false, "Preview reclaimable space without deleting")

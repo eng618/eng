@@ -47,3 +47,7 @@
 ## Dotfiles secrets
 
 Keep command help and docs/how-to/dotfiles-secrets.md aligned. Test with fake values and temporary roots. Never log token values or raw bws output.
+
+## CLI logging
+
+Use internal/log for command output. Use log.Message, log.Info, log.Verbose, log.Warn and log.Error for diagnostics. Use log.Console for terminal-only payloads such as shell exports and patches. Use UI helpers for interactive input. Never print or persist credentials, or attach a log writer to a subprocess stream that returns a secret.

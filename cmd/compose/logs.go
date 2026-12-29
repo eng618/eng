@@ -27,7 +27,7 @@ var logsCmd = &cobra.Command{
 			Foreground(theme.Primary).
 			MarginBottom(1)
 		if !ui.DisableProgress {
-			fmt.Fprintln(log.Out, headerStyle.Render("📜 Docker Compose Service Logs"))
+			log.Message("%s", headerStyle.Render("📜 Docker Compose Service Logs"))
 		}
 		stackName := args[0]
 		cfg := config.GetContainersConfig()

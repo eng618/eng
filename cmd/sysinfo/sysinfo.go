@@ -68,7 +68,7 @@ func runSysinfo(cmd *cobra.Command) error {
 			return err
 		}
 
-		fmt.Fprintln(log.Out, string(out))
+		log.Console("%s\n", string(out))
 
 		return nil
 	case "yaml":
@@ -77,7 +77,7 @@ func runSysinfo(cmd *cobra.Command) error {
 			return err
 		}
 
-		fmt.Fprintln(log.Out, string(out))
+		log.Console("%s\n", string(out))
 
 		return nil
 	}
@@ -86,8 +86,8 @@ func runSysinfo(cmd *cobra.Command) error {
 
 	if !ui.DisableProgress {
 		theme.InfoMessage("System Information:")
-		fmt.Fprintln(log.Out)
-		fmt.Fprintln(log.Out, rendered)
+		log.Message("")
+		log.Console("%s\n", rendered)
 	} else {
 		log.Message("%s", rendered)
 	}

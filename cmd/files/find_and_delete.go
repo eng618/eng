@@ -64,7 +64,7 @@ filename, --glob for glob patterns, or --ext for file extensions.
 			Foreground(theme.Primary).
 			MarginBottom(1)
 		if !ui.DisableProgress {
-			fmt.Fprintln(log.Out, headerStyle.Render("🧹 Find & Delete Files"))
+			log.Message("%s", headerStyle.Render("🧹 Find & Delete Files"))
 		}
 
 		dir := args[0]
@@ -92,7 +92,7 @@ filename, --glob for glob patterns, or --ext for file extensions.
 			}
 
 			if !ui.DisableProgress {
-				fmt.Fprintln(log.Out, theme.InfoBox.Render(strings.Join(extLines, "\n")))
+				log.Console("%s\n", theme.InfoBox.Render(strings.Join(extLines, "\n")))
 			} else {
 				log.Message("File extensions found in %s:", dir)
 				for _, ext := range extensions {
@@ -247,7 +247,7 @@ filename, --glob for glob patterns, or --ext for file extensions.
 		))
 
 		if !ui.DisableProgress {
-			fmt.Fprintln(log.Out, theme.InfoBox.Render(strings.Join(boxLines, "\n")))
+			log.Console("%s\n", theme.InfoBox.Render(strings.Join(boxLines, "\n")))
 		}
 
 		// Prepare MultiSelect options with itemized file sizes

@@ -2,6 +2,7 @@ package log
 
 import (
 	"bytes"
+	"os"
 	"strings"
 	"testing"
 )
@@ -144,5 +145,31 @@ func TestVerbose(t *testing.T) {
 	Verbose(true, "should see this %d", 42)
 	if !strings.Contains(outBuf.String(), "--- should see this 42") {
 		t.Errorf("Verbose(true) got = %q, want to contain '--- should see this 42'", outBuf.String())
+	}
+}
+
+func TestTerminalOnlyOutput(t *testing.T) {
+	var out, errOut bytes.Buffer
+	SetWriters(&out, &errOut)
+	defer ResetWriters()
+	file, err := os.CreateTemp(t.TempDir(), "session")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	SetFileLog(file)
+	defer SetFileLog(nil)
+	Message("diagnostic")
+	Console("%s", "100% private")
+	if err = WriteConsole(" patch\n"); err != nil {
+		t.Fatal(err)
+	}
+	Prompt("Password: ")
+	if out.String() != "diagnostic\n100% private patch\n" || errOut.String() != "Password: " {
+		t.Fatal("unexpected terminal output")
+	}
+	data, err := os.ReadFile(file.Name())
+	if err != nil || string(data) != "diagnostic\n" {
+		t.Fatal("terminal-only data entered the session log")
 	}
 }

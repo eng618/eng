@@ -176,7 +176,7 @@ func ShredFileWithMethod(path string, passes int, method ShredMethod, progress S
 
 	if err := os.Rename(path, randomName); err != nil {
 		// Non-fatal: if rename fails, we still delete the original
-		fmt.Fprintf(log.Err, "warning: could not rename %s: %v\n", path, err)
+		log.Warn("could not rename %s: %v", path, err)
 	} else {
 		path = randomName
 	}
@@ -384,7 +384,7 @@ func shredSingleFileWithStatus(
 	}
 
 	if err := os.Rename(path, randomName); err != nil {
-		fmt.Fprintf(log.Err, "warning: could not rename %s: %v\n", path, err)
+		log.Warn("could not rename %s: %v", path, err)
 	} else {
 		path = randomName
 	}

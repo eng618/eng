@@ -50,14 +50,14 @@ func setupGitCommand(cmd *cobra.Command) (*GitCommandSetup, error) {
 	}, nil
 }
 
-// printHeader prints a stylized header consistently to log.Out if progress display is enabled.
+// printHeader prints a stylized header through the logger if progress display is enabled.
 func printHeader(text string) {
 	headerStyle := lipgloss.NewStyle().
 		Bold(true).
 		Foreground(theme.Primary).
 		MarginBottom(1)
 	if !ui.DisableProgress {
-		fmt.Fprintln(log.Out, headerStyle.Render(text))
+		log.Message("%s", headerStyle.Render(text))
 	}
 }
 

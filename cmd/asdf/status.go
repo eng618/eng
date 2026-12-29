@@ -31,7 +31,7 @@ func runStatus(_cmd *cobra.Command, _args []string) error {
 		Foreground(theme.Primary).
 		MarginBottom(1)
 	if !ui.DisableProgress {
-		fmt.Fprintln(log.Out, headerStyle.Render("📊 ASDF Environment Dashboard"))
+		log.Message("%s", headerStyle.Render("📊 ASDF Environment Dashboard"))
 	}
 
 	if _, err := lookPath("asdf"); err != nil {
@@ -162,7 +162,7 @@ func runStatus(_cmd *cobra.Command, _args []string) error {
 	}
 
 	if !ui.DisableProgress {
-		fmt.Fprintln(log.Out, theme.InfoBox.Render(summary+"\n"+ui.RenderTable(ui.TableOpts{
+		log.Console("%s\n", theme.InfoBox.Render(summary+"\n"+ui.RenderTable(ui.TableOpts{
 			Headers: []string{"PLUGIN", "ACTIVE PIN", "VERSIONS", "DISK SPACE"},
 			Rows:    rows,
 		})))

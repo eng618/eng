@@ -1,8 +1,6 @@
 package config
 
 import (
-	"fmt"
-
 	"github.com/charmbracelet/lipgloss"
 	"github.com/spf13/cobra"
 
@@ -29,7 +27,7 @@ By default, this command launches the interactive editor. Use --interactive=fals
 			Foreground(theme.Primary).
 			MarginBottom(1)
 		if !ui.DisableProgress {
-			fmt.Fprintln(log.Out, headerStyle.Render("📝 Interactive Configuration Editor"))
+			log.Message("%s", headerStyle.Render("📝 Interactive Configuration Editor"))
 		}
 
 		if !interactiveMode {

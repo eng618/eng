@@ -48,7 +48,7 @@ func runUpdateLatest(_cmd *cobra.Command, _args []string) error {
 		Foreground(theme.Primary).
 		MarginBottom(1)
 	if !ui.DisableProgress {
-		fmt.Fprintln(log.Out, headerStyle.Render("🚀 ASDF Tool Upgrade"))
+		log.Message("%s", headerStyle.Render("🚀 ASDF Tool Upgrade"))
 	}
 
 	if _, err := lookPath("asdf"); err != nil {
@@ -172,7 +172,7 @@ func runUpdateLatest(_cmd *cobra.Command, _args []string) error {
 
 	if !ui.DisableProgress {
 		boxContent := strings.Join(tableLines, "\n")
-		fmt.Fprintln(log.Out, theme.InfoBox.Render(boxContent))
+		log.Console("%s\n", theme.InfoBox.Render(boxContent))
 	}
 
 	var selectedToUpgrade []ToolUpgrade

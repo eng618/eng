@@ -28,6 +28,7 @@ linters: # Linters configuration
     - decorder # Checks for declaration order
     - errcheck # Checks for unchecked errors
     - errorlint # Checks for error handling
+    - forbidigo # Enforce the CLI logging boundary
     - godot # Checks for missing godoc comments
     - govet # Runs go vet for common mistakes
     - importas # Enforces import aliases
@@ -38,6 +39,10 @@ linters: # Linters configuration
     - whitespace # Checks for unnecessary whitespace
     # - gosec  # Security-focused linter (disabled as not needed for this project)
   settings: # Specific settings for linters
+    forbidigo:
+      forbid:
+        - pattern: '^(fmt\.(Print|Fprint)(f|ln)?|print|println)$'
+          msg: 'Use internal/log for CLI output and internal/ui for prompts.'
     misspell:
       locale: US # Use US English for spelling checks
     cyclop:
@@ -63,6 +68,10 @@ linters: # Linters configuration
       - legacy # Exclude legacy code patterns
       - std-error-handling # Exclude standard error handling patterns
     rules: # Custom exclusion rules
+      - linters: [forbidigo]
+        path-except: '^cmd/'
+      - linters: [forbidigo]
+        path: '_test\.go$'
       - linters:
           - errcheck
           - revive

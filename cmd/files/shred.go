@@ -53,7 +53,7 @@ Examples:
 			Foreground(theme.Primary).
 			MarginBottom(1)
 		if !ui.DisableProgress {
-			fmt.Fprintln(log.Out, headerStyle.Render("🗑️  Secure File Deletion (shred)"))
+			log.Message("%s", headerStyle.Render("🗑️  Secure File Deletion (shred)"))
 		}
 
 		isVerbose := cmdutil.IsVerbose(cmd)
@@ -136,7 +136,7 @@ Examples:
 		}
 
 		if !ui.DisableProgress {
-			fmt.Fprintln(log.Out, theme.InfoBox.Render(strings.Join(boxLines, "\n")))
+			log.Console("%s\n", theme.InfoBox.Render(strings.Join(boxLines, "\n")))
 		} else {
 			log.Message("Files to shred:")
 			for _, fm := range fileInfos {

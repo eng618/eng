@@ -28,7 +28,7 @@ If no path is provided, formats the current directory.`,
 			Foreground(theme.Primary).
 			MarginBottom(1)
 		if !ui.DisableProgress {
-			fmt.Fprintln(log.Out, headerStyle.Render("✨ Prettier Code Formatter"))
+			log.Message("%s", headerStyle.Render("✨ Prettier Code Formatter"))
 		}
 
 		// Determine the target path

@@ -23,7 +23,7 @@ var showCmd = &cobra.Command{
 			Foreground(theme.Primary).
 			MarginBottom(1)
 		if !ui.DisableProgress {
-			fmt.Fprintln(log.Out, headerStyle.Render("🔐 GitLab Authentication Details"))
+			log.Message("%s", headerStyle.Render("🔐 GitLab Authentication Details"))
 		}
 
 		host := viper.GetString("gitlab.host")

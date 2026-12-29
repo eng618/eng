@@ -62,7 +62,7 @@ execute verified backups, perform disaster recovery, and manage systemd services
 				if err != nil {
 					return err
 				}
-				fmt.Fprintln(log.Out, string(data))
+				log.Console("%s\n", string(data))
 				return nil
 			}
 
@@ -73,7 +73,7 @@ execute verified backups, perform disaster recovery, and manage systemd services
 				return ui.RunContainersPager(rendered)
 			}
 
-			fmt.Fprint(log.Out, rendered)
+			log.Console("%s", rendered)
 			return nil
 		},
 	}
@@ -91,7 +91,7 @@ execute verified backups, perform disaster recovery, and manage systemd services
 				Foreground(theme.Primary).
 				MarginBottom(1)
 			if !ui.DisableProgress {
-				fmt.Fprintln(log.Out, headerStyle.Render("📦 Running Immich Full Backup"))
+				log.Message("%s", headerStyle.Render("📦 Running Immich Full Backup"))
 			}
 
 			var spinner *ui.Spinner
@@ -110,10 +110,10 @@ execute verified backups, perform disaster recovery, and manage systemd services
 			}
 
 			theme.SuccessMessage("Immich backup completed successfully!")
-			fmt.Fprintf(log.Out, "\n  %s %s (%s)\n", theme.BoldText.Render("DB Archive:"), res.BackupFile, res.Size)
-			fmt.Fprintf(log.Out, "  %s %s\n", theme.BoldText.Render("Checksum:"), res.ChecksumFile)
-			fmt.Fprintf(log.Out, "  %s %s\n", theme.BoldText.Render("Config Snapshot:"), res.ConfigArchive)
-			fmt.Fprintf(log.Out, "  %s %s\n\n", theme.BoldText.Render("Duration:"), res.Duration.Round(100*1000000))
+			log.Console("\n  %s %s (%s)\n", theme.BoldText.Render("DB Archive:"), res.BackupFile, res.Size)
+			log.Console("  %s %s\n", theme.BoldText.Render("Checksum:"), res.ChecksumFile)
+			log.Console("  %s %s\n", theme.BoldText.Render("Config Snapshot:"), res.ConfigArchive)
+			log.Console("  %s %s\n\n", theme.BoldText.Render("Duration:"), res.Duration.Round(100*1000000))
 			return nil
 		},
 	}

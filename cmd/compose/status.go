@@ -2,7 +2,6 @@ package compose
 
 import (
 	"encoding/json"
-	"fmt"
 
 	"github.com/charmbracelet/lipgloss"
 	"github.com/spf13/cobra"
@@ -31,7 +30,7 @@ var statusCmd = &cobra.Command{
 			Foreground(theme.Primary).
 			MarginBottom(1)
 		if !ui.DisableProgress && !jsonFlag {
-			fmt.Fprintln(log.Out, headerStyle.Render("📊 Docker Compose Swarms Status"))
+			log.Message("%s", headerStyle.Render("📊 Docker Compose Swarms Status"))
 		}
 		cfg := config.GetContainersConfig()
 		mgr := newManagerFromConfig(cfg)
@@ -57,7 +56,7 @@ var statusCmd = &cobra.Command{
 				if err != nil {
 					return err
 				}
-				fmt.Fprintln(log.Out, string(out))
+				log.Console("%s\n", string(out))
 				return nil
 			}
 
@@ -71,8 +70,8 @@ var statusCmd = &cobra.Command{
 			}
 
 			theme.InfoMessage("Compose Swarms Status (Detailed):")
-			fmt.Fprintln(log.Out)
-			fmt.Fprint(log.Out, rendered)
+			log.Message("")
+			log.Console("%s", rendered)
 			return nil
 		}
 
@@ -89,7 +88,7 @@ var statusCmd = &cobra.Command{
 			if err != nil {
 				return err
 			}
-			fmt.Fprintln(log.Out, string(out))
+			log.Console("%s\n", string(out))
 			return nil
 		}
 
@@ -99,8 +98,8 @@ var statusCmd = &cobra.Command{
 		}
 
 		theme.InfoMessage("Compose Swarms Status:")
-		fmt.Fprintln(log.Out)
-		fmt.Fprintln(log.Out, ui.RenderStackTable(toStackRows(stacks), termWidth))
+		log.Message("")
+		log.Console("%s\n", ui.RenderStackTable(toStackRows(stacks), termWidth))
 		return nil
 	},
 }

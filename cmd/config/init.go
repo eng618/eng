@@ -47,7 +47,7 @@ Example: eng config init --from dotfiles --dry-run`,
 			rows = append(rows, []string{k, fmt.Sprintf("%v", val)})
 		}
 		if !ui.DisableProgress {
-			fmt.Fprintln(log.Out, theme.InfoBox.Render("Planned changes:\n"+ui.RenderTable(ui.TableOpts{
+			log.Console("%s\n", theme.InfoBox.Render("Planned changes:\n"+ui.RenderTable(ui.TableOpts{
 				Headers: []string{"KEY", "VALUE"},
 				Rows:    rows,
 			})))

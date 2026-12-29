@@ -2,7 +2,6 @@ package dotfiles
 
 import (
 	"bytes"
-	"fmt"
 	"io"
 
 	"github.com/charmbracelet/lipgloss"
@@ -40,7 +39,7 @@ Pass optional paths to limit the diff, e.g. 'eng cfg diff -- .zshrc'.`,
 			Foreground(theme.Primary).
 			MarginBottom(1)
 		if !ui.DisableProgress {
-			fmt.Fprintln(log.Out, headerStyle.Render("📝 Dotfiles Changes"))
+			log.Message("%s", headerStyle.Render("📝 Dotfiles Changes"))
 		}
 
 		isVerbose := cmdutil.IsVerbose(cmd)
@@ -142,13 +141,13 @@ var runDiff = func(repoPath, worktreePath string, opts diffOptions) error {
 	default:
 		out = ui.RenderDiff(out)
 	}
-	if _, err := io.WriteString(log.Writer(), out); err != nil {
+	if err := log.WriteConsole(out); err != nil {
 		return err
 	}
 	// git diff output ends with a newline; ensure separation from the
 	// success banner that follows.
 	if !bytes.HasSuffix(buf.Bytes(), []byte("\n")) {
-		fmt.Fprintln(log.Writer())
+		log.Message("")
 	}
 	return nil
 }

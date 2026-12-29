@@ -3,8 +3,6 @@
 package config
 
 import (
-	"fmt"
-
 	"github.com/charmbracelet/lipgloss"
 	"github.com/spf13/cobra"
 
@@ -27,7 +25,7 @@ It should be located at $HOME/.eng.yaml`,
 			Foreground(theme.Primary).
 			MarginBottom(1)
 		if !ui.DisableProgress {
-			fmt.Fprintln(log.Out, headerStyle.Render("⚙️ CLI Configuration Inspector"))
+			log.Message("%s", headerStyle.Render("⚙️ CLI Configuration Inspector"))
 		}
 
 		// Validate all configuration settings one by one

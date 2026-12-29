@@ -67,7 +67,7 @@ var addCmd = &cobra.Command{
 			log.Success("Proxy '%s' enabled", proxies[idx].Title)
 		}
 
-		fmt.Fprintln(log.Out, msgUpdatedProxyConfigurations)
+		log.Console("%s\n", msgUpdatedProxyConfigurations)
 		listProxyConfigurations(cmd)
 		return nil
 	},
@@ -156,29 +156,29 @@ var exportCmd = &cobra.Command{
 
 		if activeIndex >= 0 && activeIndex < len(proxies) {
 			proxyValue := proxies[activeIndex].Value
-			fmt.Fprintf(log.Out, "export ALL_PROXY='%s'\n", proxyValue)
-			fmt.Fprintf(log.Out, "export HTTP_PROXY='%s'\n", proxyValue)
-			fmt.Fprintf(log.Out, "export HTTPS_PROXY='%s'\n", proxyValue)
-			fmt.Fprintf(log.Out, "export GLOBAL_AGENT_HTTP_PROXY='%s'\n", proxyValue)
-			fmt.Fprintf(log.Out, "export http_proxy='%s'\n", proxyValue)
-			fmt.Fprintf(log.Out, "export https_proxy='%s'\n", proxyValue)
+			log.Console("export ALL_PROXY='%s'\n", proxyValue)
+			log.Console("export HTTP_PROXY='%s'\n", proxyValue)
+			log.Console("export HTTPS_PROXY='%s'\n", proxyValue)
+			log.Console("export GLOBAL_AGENT_HTTP_PROXY='%s'\n", proxyValue)
+			log.Console("export http_proxy='%s'\n", proxyValue)
+			log.Console("export https_proxy='%s'\n", proxyValue)
 
 			noProxyValue := "localhost,127.0.0.1,::1,.local"
 			if proxies[activeIndex].NoProxy != "" {
 				noProxyValue = noProxyValue + "," + proxies[activeIndex].NoProxy
 			}
 
-			fmt.Fprintf(log.Out, "export NO_PROXY='%s'\n", noProxyValue)
-			fmt.Fprintf(log.Out, "export no_proxy='%s'\n", noProxyValue)
+			log.Console("export NO_PROXY='%s'\n", noProxyValue)
+			log.Console("export no_proxy='%s'\n", noProxyValue)
 		} else {
-			fmt.Fprintln(log.Out, "unset ALL_PROXY")
-			fmt.Fprintln(log.Out, "unset HTTP_PROXY")
-			fmt.Fprintln(log.Out, "unset HTTPS_PROXY")
-			fmt.Fprintln(log.Out, "unset GLOBAL_AGENT_HTTP_PROXY")
-			fmt.Fprintln(log.Out, "unset NO_PROXY")
-			fmt.Fprintln(log.Out, "unset http_proxy")
-			fmt.Fprintln(log.Out, "unset https_proxy")
-			fmt.Fprintln(log.Out, "unset no_proxy")
+			log.Console("%s\n", "unset ALL_PROXY")
+			log.Console("%s\n", "unset HTTP_PROXY")
+			log.Console("%s\n", "unset HTTPS_PROXY")
+			log.Console("%s\n", "unset GLOBAL_AGENT_HTTP_PROXY")
+			log.Console("%s\n", "unset NO_PROXY")
+			log.Console("%s\n", "unset http_proxy")
+			log.Console("%s\n", "unset https_proxy")
+			log.Console("%s\n", "unset no_proxy")
 		}
 	},
 }
@@ -319,7 +319,7 @@ Examples:
 				}
 				log.Success("Proxy '%s' enabled", proxies[idx].Title)
 			}
-			fmt.Fprintln(log.Out, msgUpdatedProxyConfigurations)
+			log.Console("%s\n", msgUpdatedProxyConfigurations)
 			listProxyConfigurations(cmd)
 			return nil
 		}
@@ -365,7 +365,7 @@ Examples:
 			log.Success("Proxy '%s' enabled", proxies[idx].Title)
 		}
 
-		fmt.Fprintln(log.Out, msgUpdatedProxyConfigurations)
+		log.Console("%s\n", msgUpdatedProxyConfigurations)
 		listProxyConfigurations(cmd)
 		return nil
 	},

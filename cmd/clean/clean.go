@@ -61,7 +61,7 @@ Both skip prompts and cleanup. Sizes may overlap and pruning may free less.`,
 			Foreground(theme.Primary).
 			MarginBottom(1)
 		if !ui.DisableProgress {
-			fmt.Fprintln(log.Out, headerStyle.Render("🧹 Host & System Storage Maintenance"))
+			log.Message("%s", headerStyle.Render("🧹 Host & System Storage Maintenance"))
 		}
 
 		isVerbose := cmdutil.IsVerbose(cmd)
@@ -93,7 +93,7 @@ Both skip prompts and cleanup. Sizes may overlap and pruning may free less.`,
 		if report != nil {
 			summary := report.RenderSummaryTable()
 			if summary != "" {
-				fmt.Fprintln(log.Out, summary)
+				log.Console("%s\n", summary)
 			}
 		}
 

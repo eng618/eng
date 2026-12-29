@@ -1,8 +1,6 @@
 package dotfiles
 
 import (
-	"fmt"
-
 	"github.com/charmbracelet/lipgloss"
 	"github.com/spf13/cobra"
 
@@ -23,7 +21,7 @@ var FetchCmd = &cobra.Command{
 			Foreground(theme.Primary).
 			MarginBottom(1)
 		if !ui.DisableProgress {
-			fmt.Fprintln(log.Out, headerStyle.Render("🔍 Fetching Dotfiles Repository"))
+			log.Message("%s", headerStyle.Render("🔍 Fetching Dotfiles Repository"))
 		}
 
 		repoPath, worktreePath, err := getDotfilesConfig()

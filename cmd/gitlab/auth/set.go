@@ -37,7 +37,7 @@ var setCmd = &cobra.Command{
 			Foreground(theme.Primary).
 			MarginBottom(1)
 		if !ui.DisableProgress {
-			fmt.Fprintln(log.Out, headerStyle.Render("🔑 Setting GitLab Token"))
+			log.Message("%s", headerStyle.Render("🔑 Setting GitLab Token"))
 		}
 
 		// If token is provided, we require a token-item name

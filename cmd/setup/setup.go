@@ -99,7 +99,7 @@ func runSetup(cmd *cobra.Command, verbose bool) error {
 		Foreground(theme.Primary).
 		MarginBottom(1)
 	if !ui.DisableProgress {
-		fmt.Fprintln(log.Out, headerStyle.Render("🚀 System Environment Setup"))
+		log.Message("%s", headerStyle.Render("🚀 System Environment Setup"))
 	}
 
 	interactive, err := cmd.Flags().GetBool("interactive")

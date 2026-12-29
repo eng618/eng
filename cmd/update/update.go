@@ -35,7 +35,7 @@ var UpdateCmd = &cobra.Command{
 			Foreground(theme.Primary).
 			MarginBottom(1)
 		if !ui.DisableProgress {
-			fmt.Fprintln(log.Out, headerStyle.Render("🚀 System Maintenance & Update"))
+			log.Message("%s", headerStyle.Render("🚀 System Maintenance & Update"))
 		}
 
 		isVerbose := cmdutil.IsVerbose(cmd)

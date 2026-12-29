@@ -164,7 +164,7 @@ func printVersionInfo(isVerbose bool) {
 		MarginBottom(1)
 
 	if !ui.DisableProgress {
-		fmt.Fprintln(log.Out, headerStyle.Render("📌 eng CLI Version Details"))
+		log.Message("%s", headerStyle.Render("📌 eng CLI Version Details"))
 	} else {
 		log.Info("eng version: %s", appversion.Version)
 		log.Message("  Git Commit: %s", appversion.Commit)
@@ -216,7 +216,7 @@ func printVersionInfo(isVerbose bool) {
 		Padding(0, 1).
 		MarginBottom(1)
 
-	fmt.Fprintln(log.Out, boxStyle.Render(strings.Join(cardLines, "\n")))
+	log.Console("%s\n", boxStyle.Render(strings.Join(cardLines, "\n")))
 }
 
 // handleDevVersion logs information when running a development version.

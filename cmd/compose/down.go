@@ -26,7 +26,7 @@ var downCmd = &cobra.Command{
 			Foreground(theme.Primary).
 			MarginBottom(1)
 		if !ui.DisableProgress {
-			fmt.Fprintln(log.Out, headerStyle.Render("🛑 Stopping Docker Compose Stacks"))
+			log.Message("%s", headerStyle.Render("🛑 Stopping Docker Compose Stacks"))
 		}
 
 		if len(args) == 0 && !allFlagDown {

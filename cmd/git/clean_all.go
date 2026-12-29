@@ -113,7 +113,7 @@ var CleanAllCmd = &cobra.Command{
 		}
 
 		if !ui.DisableProgress {
-			fmt.Fprintln(log.Out, theme.InfoBox.Render(strings.Join(boxLines, "\n")))
+			log.Console("%s\n", theme.InfoBox.Render(strings.Join(boxLines, "\n")))
 		}
 
 		if setup.DryRun {

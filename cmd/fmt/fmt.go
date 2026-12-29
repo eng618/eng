@@ -3,8 +3,6 @@
 package fmtcmd
 
 import (
-	"fmt"
-
 	"github.com/charmbracelet/lipgloss"
 	"github.com/spf13/cobra"
 
@@ -56,7 +54,7 @@ with gofmt via 'task format'.`,
 			Foreground(theme.Primary).
 			MarginBottom(1)
 		if !ui.DisableProgress {
-			fmt.Fprintln(log.Out, headerStyle.Render("✨ Oxfmt Code Formatter"))
+			log.Message("%s", headerStyle.Render("✨ Oxfmt Code Formatter"))
 		}
 
 		target := "."

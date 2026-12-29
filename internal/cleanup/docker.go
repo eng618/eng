@@ -65,7 +65,7 @@ func RunDockerCleanup(opts DockerCleanOptions) (*Report, error) {
 		}
 
 		log.Message("\n--- Docker Disk Usage (Dry-Run Preview) ---")
-		fmt.Fprintln(log.Out, dfOut)
+		log.Console("%s\n", dfOut)
 
 		report.Add(ItemResult{
 			Name:        "Docker Disk Analysis (Dry-Run)",

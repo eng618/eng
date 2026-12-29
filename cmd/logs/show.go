@@ -84,7 +84,7 @@ func printLog(path string, tail int) error {
 	} else {
 		theme.InfoMessage(fmt.Sprintf("Showing %s", path))
 	}
-	_, _ = fmt.Fprint(log.Writer(), text)
+	log.Console("%s", text)
 	return nil
 }
 
@@ -109,7 +109,7 @@ func followLog(cmd *cobra.Command, path string) error {
 		if len(lines) > showTail {
 			lines = lines[len(lines)-showTail:]
 		}
-		_, _ = fmt.Fprintln(log.Writer(), strings.Join(lines, "\n"))
+		log.Console("%s\n", strings.Join(lines, "\n"))
 	}
 
 	log.Info("Following %s (Ctrl+C to stop)…", path)
@@ -126,7 +126,7 @@ func followLog(cmd *cobra.Command, path string) error {
 				n, err := f.ReadAt(buf, offset)
 				if n > 0 {
 					offset += int64(n)
-					if _, werr := log.Out.Write(buf[:n]); werr != nil {
+					if werr := log.WriteConsole(string(buf[:n])); werr != nil {
 						return werr
 					}
 				}

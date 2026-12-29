@@ -25,7 +25,7 @@ var NativeCmd = &cobra.Command{
 			Foreground(theme.Primary).
 			MarginBottom(1)
 		if !ui.DisableProgress {
-			fmt.Fprintln(log.Out, headerStyle.Render("🚀 React Native Expo Project Bootstrapper"))
+			log.Message("%s", headerStyle.Render("🚀 React Native Expo Project Bootstrapper"))
 		}
 
 		projectName := args[0]

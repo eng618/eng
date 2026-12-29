@@ -39,7 +39,7 @@ var mrRulesApplyCmd = &cobra.Command{
 			Foreground(theme.Primary).
 			MarginBottom(1)
 		if !ui.DisableProgress {
-			fmt.Fprintln(log.Out, headerStyle.Render("🦊 Applying GitLab MR Rules"))
+			log.Message("%s", headerStyle.Render("🦊 Applying GitLab MR Rules"))
 		}
 
 		// Load and validate rules file

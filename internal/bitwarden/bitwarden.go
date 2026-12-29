@@ -181,9 +181,9 @@ func unlockBitwardenVault() (string, error) {
 	passwordEnv := "BW_MASTER_PASSWORD_ENG"
 	masterPassword := os.Getenv(passwordEnv)
 	if masterPassword == "" {
-		fmt.Fprint(os.Stderr, "Bitwarden master password: ")
+		log.Prompt("Bitwarden master password: ")
 		pw, err := term.ReadPassword(int(os.Stdin.Fd()))
-		fmt.Fprintln(os.Stderr)
+		log.Prompt("\n")
 		if err != nil {
 			return "", fmt.Errorf("failed to read bitwarden master password: %w", err)
 		}
@@ -195,8 +195,7 @@ func unlockBitwardenVault() (string, error) {
 
 	unlock := execCommand("bw", "unlock", "--raw", "--passwordenv", passwordEnv)
 	unlock.Env = setEnvVar(os.Environ(), passwordEnv, masterPassword)
-	unlock.Stdout = log.Writer()
-	unlock.Stderr = log.ErrorWriter()
+	// Capture only. Unlock returns a session credential and may include sensitive diagnostics.
 	tokenBytes, err := unlock.Output()
 	if err != nil {
 		return "", fmt.Errorf("bitwarden unlock failed: %w", err)

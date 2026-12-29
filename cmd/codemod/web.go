@@ -24,7 +24,7 @@ var WebCmd = &cobra.Command{
 			Foreground(theme.Primary).
 			MarginBottom(1)
 		if !ui.DisableProgress {
-			fmt.Fprintln(log.Out, headerStyle.Render("🌐 Web Project Bootstrapper"))
+			log.Message("%s", headerStyle.Render("🌐 Web Project Bootstrapper"))
 		}
 
 		projectName := args[0]

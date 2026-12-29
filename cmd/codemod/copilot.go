@@ -3,7 +3,6 @@
 package codemod
 
 import (
-	"fmt"
 	"os"
 
 	"github.com/charmbracelet/lipgloss"
@@ -25,7 +24,7 @@ var CopilotSetupCmd = &cobra.Command{
 			Foreground(theme.Primary).
 			MarginBottom(1)
 		if !ui.DisableProgress {
-			fmt.Fprintln(log.Out, headerStyle.Render("🤖 GitHub Copilot Custom Instructions Setup"))
+			log.Message("%s", headerStyle.Render("🤖 GitHub Copilot Custom Instructions Setup"))
 		}
 
 		force, _ := cmd.Flags().GetBool("force")

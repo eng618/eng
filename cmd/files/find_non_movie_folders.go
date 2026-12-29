@@ -50,7 +50,7 @@ It calculates folder disk space, lists folder contents, and prompts for confirma
 			Foreground(theme.Primary).
 			MarginBottom(1)
 		if !ui.DisableProgress {
-			fmt.Fprintln(log.Out, headerStyle.Render("🎬 Find Non-Movie Folders"))
+			log.Message("%s", headerStyle.Render("🎬 Find Non-Movie Folders"))
 		}
 
 		directory := args[0]
@@ -130,7 +130,7 @@ It calculates folder disk space, lists folder contents, and prompts for confirma
 		}
 
 		if !ui.DisableProgress {
-			fmt.Fprintln(log.Out, theme.InfoBox.Render(strings.Join(boxLines, "\n")))
+			log.Console("%s\n", theme.InfoBox.Render(strings.Join(boxLines, "\n")))
 		}
 
 		// Prepare MultiSelect options

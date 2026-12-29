@@ -51,8 +51,8 @@ func setupDotfiles(verbose bool) error {
 	}
 	cmd := execCommand(exe, args...)
 	cmd.Stdin = os.Stdin
-	cmd.Stdout = os.Stdout
-	cmd.Stderr = os.Stderr
+	cmd.Stdout = log.Writer()
+	cmd.Stderr = log.ErrorWriter()
 
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("dotfiles install failed: %w", err)
@@ -90,8 +90,8 @@ func maybeRestoreDotfilesSecrets(exe string, verbose bool) error {
 
 	cmd := execCommand(exe, args...)
 	cmd.Stdin = os.Stdin
-	cmd.Stdout = os.Stdout
-	cmd.Stderr = os.Stderr
+	cmd.Stdout = log.Writer()
+	cmd.Stderr = log.ErrorWriter()
 
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("dotfiles secrets restore failed: %w", err)

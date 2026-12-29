@@ -23,7 +23,7 @@ var pullCmd = &cobra.Command{
 			Foreground(theme.Primary).
 			MarginBottom(1)
 		if !ui.DisableProgress {
-			fmt.Fprintln(log.Out, headerStyle.Render("📥 Pulling Docker Compose Service Images"))
+			log.Message("%s", headerStyle.Render("📥 Pulling Docker Compose Service Images"))
 		}
 
 		if len(args) == 0 && !allFlagPull {

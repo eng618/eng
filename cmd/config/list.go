@@ -34,7 +34,7 @@ func PrintConfigSummary() {
 		MarginBottom(1)
 
 	if !ui.DisableProgress {
-		fmt.Fprintln(log.Out, headerStyle.Render("⚙️ Current eng Configuration"))
+		log.Message("%s", headerStyle.Render("⚙️ Current eng Configuration"))
 	} else {
 		log.Info("Current eng Configuration")
 	}
@@ -148,7 +148,7 @@ func PrintConfigSummary() {
 	cardLines = append(cardLines, fmt.Sprintf("  %-24s %s", theme.BoldText.Render("Telemetry:"), telemetryStr))
 
 	if !ui.DisableProgress {
-		fmt.Fprintln(log.Out, theme.InfoBox.Render(strings.Join(cardLines, "\n")))
+		log.Console("%s\n", theme.InfoBox.Render(strings.Join(cardLines, "\n")))
 	} else {
 		for _, l := range cardLines {
 			log.Message("%s", l)

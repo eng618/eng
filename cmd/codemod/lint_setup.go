@@ -6,7 +6,6 @@ import (
 	_ "embed"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"os"
 	"os/exec"
@@ -111,7 +110,7 @@ var LintSetupCmd = &cobra.Command{
 			Foreground(theme.Primary).
 			MarginBottom(1)
 		if !ui.DisableProgress {
-			fmt.Fprintln(log.Out, headerStyle.Render("🛠️ Node.js Linting & Formatting Setup"))
+			log.Message("%s", headerStyle.Render("🛠️ Node.js Linting & Formatting Setup"))
 		}
 
 		if _, err := os.Stat("package.json"); errors.Is(err, os.ErrNotExist) {

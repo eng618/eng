@@ -1,8 +1,6 @@
 package config
 
 import (
-	"fmt"
-
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 
@@ -39,7 +37,7 @@ Example: eng config validate`,
 			rows = append(rows, []string{fe.Field, fe.Value, fe.Hint})
 		}
 		if !ui.DisableProgress {
-			fmt.Fprintln(log.Out, ui.RenderTable(ui.TableOpts{
+			log.Console("%s\n", ui.RenderTable(ui.TableOpts{
 				Headers: []string{"FIELD", "VALUE", "FIX"},
 				Rows:    rows,
 			}))

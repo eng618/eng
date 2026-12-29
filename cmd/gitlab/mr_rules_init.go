@@ -3,7 +3,6 @@ package gitlab
 import (
 	"bufio"
 	"encoding/json"
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -33,7 +32,7 @@ var mrRulesInitCmd = &cobra.Command{
 			Foreground(theme.Primary).
 			MarginBottom(1)
 		if !ui.DisableProgress {
-			fmt.Fprintln(log.Out, headerStyle.Render("📝 Generating GitLab MR Rules"))
+			log.Message("%s", headerStyle.Render("📝 Generating GitLab MR Rules"))
 		}
 
 		// Default output

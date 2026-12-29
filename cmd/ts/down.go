@@ -1,8 +1,6 @@
 package ts
 
 import (
-	"fmt"
-
 	"github.com/charmbracelet/lipgloss"
 	"github.com/spf13/cobra"
 
@@ -22,7 +20,7 @@ var DownCmd = &cobra.Command{
 			Foreground(theme.Primary).
 			MarginBottom(1)
 		if !ui.DisableProgress {
-			fmt.Fprintln(log.Out, headerStyle.Render("🔌 Tailscale Service Down"))
+			log.Message("%s", headerStyle.Render("🔌 Tailscale Service Down"))
 		}
 
 		log.Start("Taking down the tailscale service")

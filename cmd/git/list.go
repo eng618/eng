@@ -73,7 +73,7 @@ var ListCmd = &cobra.Command{
 				BorderForeground(theme.Primary).
 				Padding(0, 1).
 				MarginBottom(1)
-			fmt.Fprintln(log.Out, boxStyle.Render(strings.Join(cardLines, "\n")))
+			log.Console("%s\n", boxStyle.Render(strings.Join(cardLines, "\n")))
 		} else {
 			for _, line := range cardLines {
 				log.Info("%s", line)

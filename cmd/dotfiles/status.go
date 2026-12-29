@@ -1,7 +1,6 @@
 package dotfiles
 
 import (
-	"fmt"
 	"os"
 
 	"github.com/charmbracelet/lipgloss"
@@ -37,7 +36,7 @@ offers to show the full diff inline (same rendering as 'eng cfg diff').`,
 			Foreground(theme.Primary).
 			MarginBottom(1)
 		if !ui.DisableProgress {
-			fmt.Fprintln(log.Out, headerStyle.Render("📊 Dotfiles Repository Status"))
+			log.Message("%s", headerStyle.Render("📊 Dotfiles Repository Status"))
 		}
 
 		isVerbose := cmdutil.IsVerbose(cmd)
@@ -72,9 +71,9 @@ offers to show the full diff inline (same rendering as 'eng cfg diff').`,
 			if stat, statErr := diffStatSummary(repoPath, worktreePath); statErr != nil {
 				log.Verbose(isVerbose, "Skipping diff summary: %s", statErr)
 			} else if stat != "" {
-				fmt.Fprintln(log.Out, "")
-				fmt.Fprintln(log.Out, "Changes:")
-				fmt.Fprintln(log.Out, ui.RenderDiffStat(stat))
+				log.Message("")
+				log.Message("Changes:")
+				log.Console("%s\n", ui.RenderDiffStat(stat))
 				log.Info("Run `eng cfg diff` for the full patch, or `eng cfg status --diff`.")
 				offerDiffPrompt(isVerbose, repoPath, worktreePath, showStaged, args)
 			}

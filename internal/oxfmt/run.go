@@ -145,7 +145,7 @@ func renderDiffs(
 		if string(formatted) == string(orig) {
 			continue
 		}
-		fmt.Fprintln(log.Out, RenderDiff(f, string(orig), string(formatted)))
+		log.Console("%s\n", RenderDiff(f, string(orig), string(formatted)))
 		shown++
 	}
 }

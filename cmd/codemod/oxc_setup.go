@@ -130,7 +130,7 @@ ESLint/Prettier setup is detected.`,
 			Foreground(theme.Primary).
 			MarginBottom(1)
 		if !ui.DisableProgress {
-			fmt.Fprintln(log.Out, headerStyle.Render("⚡ Oxlint + Oxfmt Setup"))
+			log.Message("%s", headerStyle.Render("⚡ Oxlint + Oxfmt Setup"))
 		}
 
 		if _, err := os.Stat("package.json"); errors.Is(err, os.ErrNotExist) {

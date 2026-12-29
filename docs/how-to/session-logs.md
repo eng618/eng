@@ -7,12 +7,14 @@ verbose command.
 
 Verbose commands (`git sync-all/fetch-all/pull-all/push-all`,
 `project fetch/pull/sync`, `system update`) print a summary and capture
-everything to a timestamped file (latest 20 runs kept; `ENG_LOG_DIR`
+diagnostics in a timestamped file (latest 20 runs kept; `ENG_LOG_DIR`
 overrides the location). Each run ends with:
 
 ```text
 → Full log: <path> (view with `eng logs show`)
 ```
+
+Dotfiles patches, proxy shell exports and interactive credential prompts stay out of the session log.
 
 ## View logs
 

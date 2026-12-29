@@ -19,7 +19,7 @@ var listCmd = &cobra.Command{
 	RunE: func(cmd *cobra.Command, args []string) error {
 		header := theme.PrimaryText.Bold(true).Render("🐳 Discovered Docker Compose Stacks")
 		if !ui.DisableProgress {
-			fmt.Fprintln(log.Out, header)
+			log.Console("%s\n", header)
 		}
 
 		cfg := config.GetContainersConfig()
@@ -53,7 +53,7 @@ var listCmd = &cobra.Command{
 		)
 
 		if !ui.DisableProgress {
-			fmt.Fprintln(log.Out, theme.InfoBox.Render(subheader+"\n"+ui.RenderTable(ui.TableOpts{
+			log.Console("%s\n", theme.InfoBox.Render(subheader+"\n"+ui.RenderTable(ui.TableOpts{
 				Headers: []string{"STACK", "PATH", "SERVICES", "SOURCE"},
 				Rows:    rows,
 			})))

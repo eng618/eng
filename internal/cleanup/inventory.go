@@ -2,7 +2,6 @@ package cleanup
 
 import (
 	"cmp"
-	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -83,13 +82,13 @@ func (t *CleanupTask) measure() {
 
 func showInventory(title string, tasks []CleanupTask) {
 	slices.SortStableFunc(tasks, func(a, b CleanupTask) int { return cmp.Compare(b.size, a.size) })
-	fmt.Fprintf(log.Out, "\n%s\n%-24s %12s %16s  %s\n", title, "ID", "Stored", "Est. reclaimable", "Description")
+	log.Console("\n%s\n%-24s %12s %16s  %s\n", title, "ID", "Stored", "Est. reclaimable", "Description")
 	for _, t := range tasks {
 		estimate := sizeText(t.estimate)
 		if t.Category == "" {
 			estimate = "—"
 		}
-		fmt.Fprintf(log.Out, "%-24s %12s %16s  %s\n", t.ID, sizeText(t.size), estimate, t.Label)
+		log.Console("%-24s %12s %16s  %s\n", t.ID, sizeText(t.size), estimate, t.Label)
 	}
 }
 

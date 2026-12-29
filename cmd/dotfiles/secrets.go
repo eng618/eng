@@ -144,27 +144,26 @@ func manage(repo, work, action, name string, automatic, verbose bool) error {
 		}
 	}
 	return (secrets.Managed{Verbose: verbose, Resolve: resolve, Root: work, Project: project, Paths: paths, Action: action, Name: name, Dry: dry, Force: force, Confirm: func(q string) bool {
-		fmt.Print(q + " [y/N] ")
-		var answer string
-		_, err := fmt.Scanln(&answer)
-		return err == nil && strings.EqualFold(answer, "y")
+		ok, err := ui.Confirm(q, false)
+		return err == nil && ok
 	}}).Run()
 }
 
 func initialize() error {
-	fmt.Print("Bitwarden machine access token: ")
-	token, err := term.ReadPassword(int(os.Stdin.Fd()))
-	fmt.Println()
+	if !term.IsTerminal(int(os.Stdin.Fd())) {
+		return errors.New("expected hidden token input from a terminal")
+	}
+	token, err := ui.Password("Bitwarden machine access token")
 	if err != nil || len(token) == 0 {
 		return errors.New("expected hidden token input from a terminal")
 	}
 	cmd := exec.Command("bws", "project", "list")
-	cmd.Env = append(os.Environ(), "BWS_ACCESS_TOKEN="+string(token))
+	cmd.Env = append(os.Environ(), "BWS_ACCESS_TOKEN="+token)
 	if cmd.Run() != nil {
 		return errors.New("bitwarden authentication failed")
 	}
 	if dry {
 		return nil
 	}
-	return config.SaveDotfilesToken(string(token), fileStore)
+	return config.SaveDotfilesToken(token, fileStore)
 }

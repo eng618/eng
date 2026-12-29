@@ -146,7 +146,7 @@ func (m *Managed) prepare(entry DotfilesSecretsEntry, remote map[string]bwsSecre
 	m.seen[target] = true
 	if m.Action == "list" {
 		for _, k := range entry.Keys {
-			fmt.Printf("%s/%s -> %s\n", entry.Prefix, k, rel)
+			log.Message("%s/%s -> %s", entry.Prefix, k, rel)
 		}
 		return nil
 	}
