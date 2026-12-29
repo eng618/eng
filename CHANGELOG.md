@@ -1,5 +1,12 @@
 <a name="unreleased"></a>
 
+## [1.70.0](https://github.com/eng618/eng/compare/v1.69.0...v1.70.0) (2026-12-29)
+
+
+### Features
+
+* **secrets:** Resolve scoped Bitwarden names and audit dotfile mappings ([e02bc14](https://github.com/eng618/eng/commit/e02bc141b679ea045d4c0f29c98beba563cc707c))
+
 ## [1.69.0](https://github.com/eng618/eng/compare/v1.68.0...v1.69.0) (2026-12-29)
 
 
