@@ -1,5 +1,12 @@
 <a name="unreleased"></a>
 
+## [1.68.0](https://github.com/eng618/eng/compare/v1.67.0...v1.68.0) (2026-12-29)
+
+
+### Features
+
+* Enhance dotfiles sync command to manage Bitwarden secrets ([e1959f3](https://github.com/eng618/eng/commit/e1959f379b001f4e29054a5b1912f12f8ee623d1))
+
 ## [1.67.0](https://github.com/eng618/eng/compare/v1.66.5...v1.67.0) (2026-12-22)
 
 
