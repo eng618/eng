@@ -1,5 +1,18 @@
 <a name="unreleased"></a>
 
+## [1.69.0](https://github.com/eng618/eng/compare/v1.68.0...v1.69.0) (2026-12-29)
+
+
+### Features
+
+* **secrets:** Add per-key conflict detection, interactive resolution and verbose diagnostics ([22365c4](https://github.com/eng618/eng/commit/22365c45116ac2ca743427adfca8198ebdcc7a2e))
+* **secrets:** Enhance template handling in push operations and add test for mixed templates and raw secrets ([0ab20a8](https://github.com/eng618/eng/commit/0ab20a89a3cfb071b86f9776267f22949e05d6e8))
+
+
+### Code Refactoring
+
+* **logging:** Centralize CLI output and enforce logger usage ([6d11d61](https://github.com/eng618/eng/commit/6d11d61d20b74abfaa3bdd5cc701b511c5225de2))
+
 ## [1.68.0](https://github.com/eng618/eng/compare/v1.67.0...v1.68.0) (2026-12-29)
 
 
