@@ -56,6 +56,7 @@ func safeTarget(root, rel string) (string, error) {
 }
 
 type Managed struct {
+	names                       map[string]string
 	Verbose                     bool
 	Resolve                     func(rel, name string) (bool, error)
 	issues, current, updates    int
@@ -81,6 +82,10 @@ func (m Managed) Run() error {
 		if err != nil {
 			return err
 		}
+		m.names, err = LoadNames(path)
+		if err != nil {
+			return err
+		}
 		project, err := resolveDotfilesSecretsProjectID(m.Project, manifest.ProjectID)
 		if err != nil {
 			return err
@@ -94,6 +99,9 @@ func (m Managed) Run() error {
 			if err != nil {
 				return err
 			}
+		}
+		if err = m.resolveNames(remote); err != nil {
+			return err
 		}
 		for _, entry := range manifest.Entries {
 			if err = m.prepare(entry, remote, project); err != nil {
@@ -127,7 +135,7 @@ func (m *Managed) prepare(entry DotfilesSecretsEntry, remote map[string]bwsSecre
 			return nil
 		}
 		for _, key := range entry.Keys {
-			if m.Name == entry.Prefix+"/"+key {
+			if m.Name == entry.Prefix+"/"+key || m.Name == m.canonical(entry.Prefix+"/"+key) {
 				return fmt.Errorf("edit template secrets in Bitwarden for %s", rel)
 			}
 		}
@@ -146,7 +154,7 @@ func (m *Managed) prepare(entry DotfilesSecretsEntry, remote map[string]bwsSecre
 	m.seen[target] = true
 	if m.Action == "list" {
 		for _, k := range entry.Keys {
-			log.Message("%s/%s -> %s", entry.Prefix, k, rel)
+			log.Message("%s -> %s", m.canonical(entry.Prefix+"/"+k), rel)
 		}
 		return nil
 	}
@@ -275,7 +283,7 @@ func (m *Managed) planPush(
 		name := entry.Prefix + "/" + key
 		s, exists := remote[name]
 
-		if m.Name != "" && name != m.Name {
+		if m.Name != "" && name != m.Name && m.canonical(name) != m.Name {
 			continue
 		}
 		m.matched = true
@@ -302,12 +310,12 @@ func (m *Managed) planPush(
 		if strings.ContainsAny(v, "\r\n\x00") {
 			return fmt.Errorf("invalid value for %s", name)
 		}
-		log.Message("Upload %s from %s to project %s", name, rel, project)
+		log.Message("Upload %s from %s to project %s", m.canonical(name), rel, project)
 		m.changes = append(m.changes, func() error {
 			if exists {
 				return editBWSSecret(s.ID, project, v)
 			}
-			_, e := createBWSSecret(name, v, project)
+			_, e := createBWSSecret(m.canonical(name), v, project)
 			return e
 		})
 	}

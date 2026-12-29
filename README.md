@@ -148,6 +148,7 @@ eng ssh setup
 
 Run `eng dotfiles secrets init` once, then `eng dotfiles sync` refreshes branch-specific files.
 Use `eng dotfiles secrets status` to preview changes and `eng dotfiles secrets push` for an explicit upload.
+Use `eng cfg secrets audit --root .` in the editing clone to check the Git index.
 See [Bitwarden setup and recovery](docs/how-to/dotfiles-secrets.md).
 
 ### Available Commands

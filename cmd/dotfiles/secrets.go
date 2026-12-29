@@ -117,6 +117,11 @@ func manage(repo, work, action, name string, automatic, verbose bool) error {
 	} else if root == "" {
 		work = filepath.Dir(filepath.Dir(filepath.Dir(manifest)))
 	}
+	if action == "doctor" && manifest == "" && root == "" {
+		if err := (secretRepo{repo, work}).doctor(paths); err != nil {
+			return err
+		}
+	}
 	if action != "list" && os.Getenv("BWS_ACCESS_TOKEN") == "" {
 		token, err := config.DotfilesToken()
 		if err != nil {

@@ -39,7 +39,34 @@ A named push of a template key fails. Edit template values in Bitwarden and pull
 With ENG 1.68.0, bulk push stops if the manifest includes templates. Use a named raw or env
 key outside the template prefix or edit values in Bitwarden instead.
 
+## Audit a checkout
+
+Run `eng cfg secrets audit --root .` inside the ENG-CFG editing clone after staging changes.
+Without --root the command checks the configured live bare index. It runs the checkout's
+bin/secrets/audit.py, so use a trusted checkout with Python 3.9+ and Gitleaks 8.30.1.
+No vault authentication is required. Doctor also checks the Git tracking and ignore status of
+active outputs when using the default live configuration.
+
 ## Register a secret
+
+Use lowercase `scope/app/field` names with underscores between words. Use shared for developer
+defaults, work for work extras and server for home lab extras. The optional names.map next to
+the manifests maps stable template identifiers to Bitwarden names. Old and new names resolving
+to different entries are rejected. Install the new CLI and map together before pulling.
+
+For a single-line value create the entry in Bitwarden, then run these from the editing clone
+on the appropriate branch. Omit the name to be prompted. No value is entered on the command line.
+
+```sh
+eng cfg secrets add shared/example/api_key --root . --dry-run
+eng cfg secrets add shared/example/api_key --root .
+git add bin/secrets/shared.manifest
+eng cfg secrets audit --root .
+```
+
+After deploying the mapping, pull to populate ~/.config/eng/dotfiles/shared/example/api_key.
+Use `eng cfg secrets remove shared/example/api_key --root .` to unregister the mapping. It
+leaves the local file and vault entry intact. Structured templates require manual edits.
 
 Use `bin/secrets/shared.manifest` on every branch. ENG also loads work.manifest on work or
 server.manifest on server. Each manifest has its own project header. A global override applies

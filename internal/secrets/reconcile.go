@@ -15,11 +15,11 @@ import (
 
 func (m *Managed) issue(rel, name, reason string) {
 	m.issues++
-	log.Warn("%s | %s | %s", rel, name, reason)
+	log.Warn("%s | %s | %s", rel, m.canonical(name), reason)
 }
 
 func (m *Managed) detail(rel, name, reason string) {
-	log.Verbose(m.Verbose, "%s | %s | %s", rel, name, reason)
+	log.Verbose(m.Verbose, "%s | %s | %s", rel, m.canonical(name), reason)
 }
 
 func (m *Managed) report() error {
@@ -53,7 +53,7 @@ func (m *Managed) accept(rel, name string) (bool, error) {
 		return true, nil
 	}
 	if m.Resolve != nil && m.Action == "pull" && !m.Dry {
-		return m.Resolve(rel, name)
+		return m.Resolve(rel, m.canonical(name))
 	}
 	return false, nil
 }
@@ -144,11 +144,11 @@ func (m *Managed) reconcileKey(p *envPlan, key, name, value string) error {
 		if p.missing {
 			m.detail(p.rel, name, "missing locally")
 		} else {
-			log.Message("Missing locally: %s (%s)", name, p.rel)
+			log.Message("Missing locally: %s (%s)", m.canonical(name), p.rel)
 		}
 		p.replace(key, value)
 	case p.trusted || hmac.Equal(p.previous[name], stamp(current)):
-		log.Message("Bitwarden update: %s (%s)", name, p.rel)
+		log.Message("Bitwarden update: %s (%s)", m.canonical(name), p.rel)
 		p.replace(key, value)
 	default:
 		useRemote, err := m.accept(p.rel, name)
@@ -163,7 +163,7 @@ func (m *Managed) reconcileKey(p *envPlan, key, name, value string) error {
 			m.issue(p.rel, name, reason)
 			return nil
 		}
-		log.Message("Use Bitwarden: %s (%s)", name, p.rel)
+		log.Message("Use Bitwarden: %s (%s)", m.canonical(name), p.rel)
 		p.replace(key, value)
 	}
 	p.next[name] = stamp(value)
