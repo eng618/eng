@@ -35,7 +35,7 @@ flowchart TD
 Interactive default scope also offers optional developer caches. Unscoped `-y` skips those caches.
 Use `--scan` for additional report-only storage. A preview lists candidates, so its total can exceed
 what the defaults reclaim. For a repeatable narrow scope, preview `eng clean --only npx,go-build --dry-run`.
-An unavailable requested ID can still fail at execution because the preview returns before the availability check.
+Both preview and execution reject unavailable IDs. Entries marked `[optional]` start unchecked.
 
 ### Update the host
 
@@ -44,7 +44,7 @@ flowchart TD
     A[eng update] --> B{Host path}
     B -->|macOS| C[Homebrew update, upgrade and cleanup then asdf]
     B -->|APT or DNF| D[Run privileged package update]
-    D -->|Failure| E[Log error and return]
+    D -->|Failure| E[Return a nonzero status]
     D -->|Success| F{Cleanup approval}
     F -->|Yes| G[Select all]
     F -->|Interactive| H[Wait for selection]
@@ -55,6 +55,7 @@ flowchart TD
     I --> K
     K --> L[Continue to Flatpak, Homebrew, asdf and IDE steps]
     J --> L
+    L --> M[Return any selected cleanup failures]
 ```
 
 Skipping cleanup does not undo the upgrade or stop later stages.
@@ -70,11 +71,12 @@ flowchart LR
     D[kill port] --> E[Resolve listeners]
     E --> F[Preview or confirm unless approved]
     G[kill process] --> H[Supply PIDs or pick processes]
-    H --> I[Send signal directly]
+    H -->|Dry run| I[Show PID, name and signal]
+    H -->|Execute| J[Send signal directly]
 ```
 
 Use `asdf prune --dry-run` before pruning on a machine with projects outside the configured scan roots.
-The port command's confirmation step does not apply to explicit PIDs.
+Use `kill process --dry-run 1234` to inspect a target. The port command's confirmation step does not apply to explicit PIDs.
 
 ## Development
 
@@ -188,19 +190,19 @@ Order reflects potential harm first, then recurring friction and implementation 
 from shared code paths without personal usage data. Small changes affect one command, medium changes span
 related paths, and large changes require shared state or recovery design.
 
-| Rank            | Evidence and impact                                                                                                             | Proposed change and acceptance check                                                                                                                              | Effort |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
-| 1 · Fixed       | [Linux update](../../cmd/update/update.go) previously approved all operations on timeout                                        | Shared prompt waits indefinitely by default. Timeout, abort and missing terminal skip cleanup. Explicit approval bypasses review                                  | Medium |
-| 2 · High        | Update logs package and cleanup failures but callers can see success                                                            | Return errors with a per-stage summary. Inject a failed upgrade and failed prune separately. Both exit nonzero and identify completed work                        | Medium |
-| 3 · High        | [Compose prune](../../cmd/compose/clean.go) defaults to yes and file finders preselect all matches                              | Show scope and count with a default-no final confirmation for broad deletion. Enter alone deletes nothing. Preserve explicit batch flags                          | Medium |
-| 4 · High        | [Clean preview](../../internal/cleanup/system.go) can omit unavailable explicit IDs and lists optional tasks alongside defaults | Validate requested IDs before preview returns and mark defaults. Preview and execution agree on missing IDs and selected tasks under identical host conditions    | Small  |
-| 5 · High        | [Process signals](../../cmd/kill/kill_process.go) lack the preview offered by kill port                                         | Add dry-run with PID, name and signal. A fake executor records no signals in preview. Preserve existing explicit PID scripts                                      | Small  |
-| 6 · Medium      | Prompt guards vary between onboarding, dotfiles and maintenance                                                                 | Share terminal checks for interactive actions. Test terminal, redirected stdin and piped stdout separately. Missing input never grants consent or hangs           | Medium |
-| 7 · Medium      | [Cleanup measurement](../../internal/cleanup/system.go) waits for every candidate before selection                              | Benchmark a slow directory and show progress before the wait. Test early cancellation and keep unknown sizes distinct from zero                                   | Medium |
-| 8 · Medium      | Batch failures require correlating summaries with session logs                                                                  | Include a log pointer and failed targets in supported batch summaries. Test mixed outcomes and exclude credentials. Offer retry only for verified safe operations | Medium |
-| 9 · Exploratory | Repeated cache selections across hosts may justify saved profiles                                                               | First compare repeated use of scoped flags with a named preset. Require preview, report unavailable IDs and never persist approval                                | Large  |
+| Rank            | Evidence and impact                                                                                | Proposed change and acceptance check                                                                                                                              | Effort |
+| --------------- | -------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| 1 · Fixed       | [Linux update](../../cmd/update/update.go) previously approved all operations on timeout           | Shared prompt waits indefinitely by default. Timeout, abort and missing terminal skip cleanup. Explicit approval bypasses review                                  | Medium |
+| 2 · Fixed       | APT/DNF failures could go unnoticed in scripts                                                     | Upgrades stop on failure. Selected cleanup failures return a count and failed commands after later steps                                                          | Medium |
+| 3 · High        | [Compose prune](../../cmd/compose/clean.go) defaults to yes and file finders preselect all matches | Show scope and count with a default-no final confirmation for broad deletion. Enter alone deletes nothing. Preserve explicit batch flags                          | Medium |
+| 4 · Fixed       | [Clean preview](../../internal/cleanup/system.go) omitted unavailable IDs                          | Explicit IDs are checked before preview and optional items are marked                                                                                             | Small  |
+| 5 · Fixed       | [Process signals](../../cmd/kill/kill_process.go) lacked a preview                                 | Dry runs query process names and display the signal without invoking kill                                                                                         | Small  |
+| 6 · Medium      | Prompt guards vary between onboarding, dotfiles and maintenance                                    | Share terminal checks for interactive actions. Test terminal, redirected stdin and piped stdout separately. Missing input never grants consent or hangs           | Medium |
+| 7 · Medium      | [Cleanup measurement](../../internal/cleanup/system.go) waits for every candidate before selection | Benchmark a slow directory and show progress before the wait. Test early cancellation and keep unknown sizes distinct from zero                                   | Medium |
+| 8 · Medium      | Batch failures require correlating summaries with session logs                                     | Include a log pointer and failed targets in supported batch summaries. Test mixed outcomes and exclude credentials. Offer retry only for verified safe operations | Medium |
+| 9 · Exploratory | Repeated cache selections across hosts may justify saved profiles                                  | First compare repeated use of scoped flags with a named preset. Require preview, report unavailable IDs and never persist approval                                | Large  |
 
-Address rank 2 before extracting broader prompt behavior. Ranks 3–5 can ship independently.
+Review broad deletion defaults at rank 3 before extracting broader prompt behavior.
 Measure rank 7 before changing concurrency. Defer automatic retries and saved profiles until repeated use justifies
 the added state. Reuse existing dashboard filters and shortcuts before adding more controls.
 
