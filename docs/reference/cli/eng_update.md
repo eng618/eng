@@ -9,6 +9,8 @@ This command updates the system, Homebrew packages, asdf plugins, flatpak packag
 APT and DNF cleanup waits for your selection by default. A timeout, cancellation,
 or missing interactive terminal skips that cleanup and continues later update steps.
 Use --yes to approve all listed cleanup operations, including Docker pruning when available.
+Failed APT/DNF upgrades stop the update. Selected cleanup failures are reported
+after the remaining maintenance steps. Both return a nonzero exit status.
 
 ```
 eng update [flags]

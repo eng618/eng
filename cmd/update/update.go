@@ -3,6 +3,7 @@ package update
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -33,8 +34,10 @@ var UpdateCmd = &cobra.Command{
 
 APT and DNF cleanup waits for your selection by default. A timeout, cancellation,
 or missing interactive terminal skips that cleanup and continues later update steps.
-Use --yes to approve all listed cleanup operations, including Docker pruning when available.`,
-	Run: func(cmd *cobra.Command, _args []string) {
+Use --yes to approve all listed cleanup operations, including Docker pruning when available.
+Failed APT/DNF upgrades stop the update. Selected cleanup failures are reported
+after the remaining maintenance steps. Both return a nonzero exit status.`,
+	RunE: func(cmd *cobra.Command, _args []string) error {
 		headerStyle := lipgloss.NewStyle().
 			Bold(true).
 			Foreground(theme.Primary).
@@ -58,25 +61,26 @@ Use --yes to approve all listed cleanup operations, including Docker pruning whe
 
 		if distro.IsFedora() {
 			log.Verbose(isVerbose, "Detected Fedora/RHEL system, running DNF system update...")
-			updateFedora(isVerbose, autoApprove, cleanupTimeout)
+			return updateFedora(isVerbose, autoApprove, cleanupTimeout)
 		} else if distro.IsDebianUbuntu() {
 			log.Verbose(isVerbose, "Detected Debian/Ubuntu system, running APT system update...")
-			updateDebianUbuntu(isVerbose, autoApprove, cleanupTimeout)
+			return updateDebianUbuntu(isVerbose, autoApprove, cleanupTimeout)
 		} else if distro.IsMacOS() {
 			log.Verbose(isVerbose, "Detected macOS system, running macOS update...")
 			updateMacOS(isVerbose)
 		} else if distro.IsRaspberryPi() {
 			log.Verbose(isVerbose, "Detected Raspberry Pi system, running Raspberry Pi update...")
-			updateRaspberryPi(isVerbose, autoApprove, cleanupTimeout)
+			return updateRaspberryPi(isVerbose, autoApprove, cleanupTimeout)
 		} else if distro.IsLinux() {
 			log.Verbose(isVerbose, "Detected generic Linux system, running general maintenance...")
-			updateGenericLinux(isVerbose, autoApprove, cleanupTimeout)
+			return updateGenericLinux(isVerbose, autoApprove, cleanupTimeout)
 		} else {
 			log.Warn("This system is not yet configured for automated OS updates.")
 			log.Verbose(isVerbose, "System type: %s", distro.PrettyName)
 			updateBrew(isVerbose)
 			updateAsdf(isVerbose)
 		}
+		return nil
 	},
 }
 
@@ -99,7 +103,7 @@ func init() {
 	UpdateCmd.AddCommand(UpdateIdeCmd)
 }
 
-func updateFedora(isVerbose, autoApprove bool, cleanupTimeout int) {
+func updateFedora(isVerbose, autoApprove bool, cleanupTimeout int) error {
 	log.Message("Running system update for Fedora/RHEL...")
 	log.Message("About to run a command with sudo. You may be prompted for your system password.")
 
@@ -107,19 +111,19 @@ func updateFedora(isVerbose, autoApprove bool, cleanupTimeout int) {
 	updateCmd.Stdout = log.Writer()
 	updateCmd.Stderr = log.ErrorWriter()
 	if err := updateCmd.Run(); err != nil {
-		log.Error("Error updating system with DNF: %s", err)
-		return
+		return fmt.Errorf("system update failed with DNF: %w", err)
 	}
 	log.Success("System updated successfully.")
 
-	runDnfCleanup(isVerbose, autoApprove, cleanupTimeout)
+	cleanupErr := runDnfCleanup(isVerbose, autoApprove, cleanupTimeout)
 	updateFlatpak(isVerbose)
 	updateBrew(isVerbose)
 	updateAsdf(isVerbose)
 	updateIde(isVerbose, autoApprove)
+	return cleanupErr
 }
 
-func updateDebianUbuntu(isVerbose, autoApprove bool, cleanupTimeout int) {
+func updateDebianUbuntu(isVerbose, autoApprove bool, cleanupTimeout int) error {
 	log.Message("Running system update for Ubuntu/Debian...")
 	log.Message("About to run a command with sudo. You may be prompted for your system password.")
 
@@ -127,40 +131,38 @@ func updateDebianUbuntu(isVerbose, autoApprove bool, cleanupTimeout int) {
 	updateCmd1.Stdout = log.Writer()
 	updateCmd1.Stderr = log.ErrorWriter()
 	if err := updateCmd1.Run(); err != nil {
-		log.Error("Error updating system with APT (update): %s", err)
-		return
+		return fmt.Errorf("system update failed with APT (update): %w", err)
 	}
 
 	updateCmd2 := execCommand("sudo", "apt-get", "upgrade", "-y")
 	updateCmd2.Stdout = log.Writer()
 	updateCmd2.Stderr = log.ErrorWriter()
 	if err := updateCmd2.Run(); err != nil {
-		log.Error("Error updating system with APT (upgrade): %s", err)
-		return
+		return fmt.Errorf("system update failed with APT (upgrade): %w", err)
 	}
 	log.Success("System updated successfully.")
 
-	runAptCleanup(isVerbose, autoApprove, cleanupTimeout)
+	cleanupErr := runAptCleanup(isVerbose, autoApprove, cleanupTimeout)
 	updateFlatpak(isVerbose)
 	updateBrew(isVerbose)
 	updateAsdf(isVerbose)
 	updateIde(isVerbose, autoApprove)
+	return cleanupErr
 }
 
-func updateGenericLinux(isVerbose, autoApprove bool, cleanupTimeout int) {
+func updateGenericLinux(isVerbose, autoApprove bool, cleanupTimeout int) error {
 	if _, err := lookPath("dnf"); err == nil {
-		updateFedora(isVerbose, autoApprove, cleanupTimeout)
-		return
+		return updateFedora(isVerbose, autoApprove, cleanupTimeout)
 	}
 	if _, err := lookPath("apt-get"); err == nil {
-		updateDebianUbuntu(isVerbose, autoApprove, cleanupTimeout)
-		return
+		return updateDebianUbuntu(isVerbose, autoApprove, cleanupTimeout)
 	}
 
 	updateFlatpak(isVerbose)
 	updateBrew(isVerbose)
 	updateAsdf(isVerbose)
 	updateIde(isVerbose, autoApprove)
+	return nil
 }
 
 func updateMacOS(isVerbose bool) {
@@ -168,8 +170,8 @@ func updateMacOS(isVerbose bool) {
 	updateAsdf(isVerbose)
 }
 
-func updateRaspberryPi(isVerbose, autoApprove bool, cleanupTimeout int) {
-	updateDebianUbuntu(isVerbose, autoApprove, cleanupTimeout)
+func updateRaspberryPi(isVerbose, autoApprove bool, cleanupTimeout int) error {
+	return updateDebianUbuntu(isVerbose, autoApprove, cleanupTimeout)
 }
 
 func updateFlatpak(isVerbose bool) {
@@ -302,7 +304,7 @@ type cleanupOperation struct {
 	IsRaw   bool
 }
 
-func runDnfCleanup(isVerbose, autoApprove bool, cleanupTimeout int) {
+func runDnfCleanup(isVerbose, autoApprove bool, cleanupTimeout int) error {
 	ops := []cleanupOperation{
 		{Label: "Remove unneeded packages (dnf autoremove)", Command: "dnf autoremove"},
 		{Label: "Clean package cache (dnf clean all)", Command: "dnf clean all"},
@@ -317,10 +319,10 @@ func runDnfCleanup(isVerbose, autoApprove bool, cleanupTimeout int) {
 			},
 		)
 	}
-	executeCleanupOperations(ops, isVerbose, autoApprove, cleanupTimeout)
+	return executeCleanupOperations(ops, isVerbose, autoApprove, cleanupTimeout)
 }
 
-func runAptCleanup(isVerbose, autoApprove bool, cleanupTimeout int) {
+func runAptCleanup(isVerbose, autoApprove bool, cleanupTimeout int) error {
 	ops := []cleanupOperation{
 		{Label: "Remove unneeded packages (apt-get autoremove --purge)", Command: "apt-get autoremove --purge"},
 		{Label: "Clean package cache (apt-get autoclean)", Command: "apt-get autoclean"},
@@ -335,7 +337,7 @@ func runAptCleanup(isVerbose, autoApprove bool, cleanupTimeout int) {
 			},
 		)
 	}
-	executeCleanupOperations(ops, isVerbose, autoApprove, cleanupTimeout)
+	return executeCleanupOperations(ops, isVerbose, autoApprove, cleanupTimeout)
 }
 
 var (
@@ -343,12 +345,12 @@ var (
 	cleanupInteractive = func() bool { return ui.IsTerminal(os.Stdin) && ui.IsTerminal(os.Stdout) }
 )
 
-func executeCleanupOperations(availableOps []cleanupOperation, isVerbose, autoApprove bool, cleanupTimeout int) {
+func executeCleanupOperations(availableOps []cleanupOperation, isVerbose, autoApprove bool, cleanupTimeout int) error {
 	selectedOps := availableOps
 	if !autoApprove {
 		if !cleanupInteractive() {
 			log.Message("Skipping APT/DNF cleanup without an interactive terminal.")
-			return
+			return nil
 		}
 		options := make([]string, 0, len(availableOps))
 		for _, op := range availableOps {
@@ -358,7 +360,7 @@ func executeCleanupOperations(availableOps []cleanupOperation, isVerbose, autoAp
 			time.Duration(cleanupTimeout)*time.Second)
 		if err != nil {
 			log.Warn("Skipping APT/DNF cleanup: %v", err)
-			return
+			return nil
 		}
 		selectedOps = nil
 		for _, op := range availableOps {
@@ -370,7 +372,7 @@ func executeCleanupOperations(availableOps []cleanupOperation, isVerbose, autoAp
 
 	if len(selectedOps) == 0 {
 		log.Message("No cleanup operations selected.")
-		return
+		return nil
 	}
 
 	multiSpinner, _ := ui.NewMultiSpinner()
@@ -380,6 +382,7 @@ func executeCleanupOperations(availableOps []cleanupOperation, isVerbose, autoAp
 		}
 	}()
 
+	var failures []error
 	for _, op := range selectedOps {
 		var opSpinner ui.ProgressSpinner
 		if multiSpinner != nil {
@@ -390,6 +393,7 @@ func executeCleanupOperations(availableOps []cleanupOperation, isVerbose, autoAp
 			pruneCmd := execCommand("docker", "system", "prune", "-f")
 			out, err := pruneCmd.CombinedOutput()
 			if err != nil {
+				failures = append(failures, fmt.Errorf("%s: %w", op.Command, err))
 				if opSpinner != nil {
 					opSpinner.Fail(fmt.Sprintf("Docker prune failed: %v", err))
 				} else {
@@ -417,6 +421,7 @@ func executeCleanupOperations(availableOps []cleanupOperation, isVerbose, autoAp
 		cleanupCmd.Stderr = log.ErrorWriter()
 
 		if err := cleanupCmd.Run(); err != nil {
+			failures = append(failures, fmt.Errorf("%s: %w", op.Command, err))
 			if opSpinner != nil {
 				opSpinner.Fail(fmt.Sprintf("Failed %s: %v", op.Command, err))
 			} else {
@@ -430,6 +435,13 @@ func executeCleanupOperations(availableOps []cleanupOperation, isVerbose, autoAp
 			}
 		}
 	}
+	if len(failures) > 0 {
+		return fmt.Errorf(
+			"%d of %d cleanup operations failed: %w",
+			len(failures), len(selectedOps), errors.Join(failures...),
+		)
+	}
+	return nil
 }
 
 var dockerReclaimRe = regexp.MustCompile(`Total reclaimed space:\s*([\d\.]+\s*[KMGT]?B)`)

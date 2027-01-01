@@ -28,7 +28,7 @@ func TestUpdateCmd_Fedora(t *testing.T) {
 		return exec.Command("echo", "success")
 	}
 
-	updateFedora(false, true, 60)
+	require.NoError(t, updateFedora(false, true, 60))
 
 	expected := "sudo dnf upgrade --refresh -y"
 	found := false
@@ -58,7 +58,7 @@ func TestUpdateCmd_Ubuntu(t *testing.T) {
 		return exec.Command("echo", "success")
 	}
 
-	updateDebianUbuntu(false, true, 60)
+	require.NoError(t, updateDebianUbuntu(false, true, 60))
 
 	expected := "sudo apt-get update"
 	found := false
@@ -101,7 +101,7 @@ func TestUpdateCmd_Dispatch_Fedora(t *testing.T) {
 		return exec.Command("echo", "success")
 	}
 
-	UpdateCmd.Run(UpdateCmd, []string{})
+	require.NoError(t, UpdateCmd.RunE(UpdateCmd, nil))
 
 	if !calledDNF {
 		t.Error("UpdateCmd dispatch for Fedora did not execute dnf upgrade")
@@ -136,7 +136,7 @@ func TestUpdateCmd_Dispatch_Ubuntu(t *testing.T) {
 		return exec.Command("echo", "success")
 	}
 
-	UpdateCmd.Run(UpdateCmd, []string{})
+	require.NoError(t, UpdateCmd.RunE(UpdateCmd, nil))
 
 	if !calledAPT {
 		t.Error("UpdateCmd dispatch for Ubuntu did not execute apt-get update")
@@ -246,7 +246,7 @@ func TestUpdateRaspberryPi(t *testing.T) {
 		return exec.Command("echo", "success")
 	}
 
-	updateRaspberryPi(false, true, 60)
+	require.NoError(t, updateRaspberryPi(false, true, 60))
 	if !calledAPT {
 		t.Error("updateRaspberryPi should have called apt-get update")
 	}
@@ -268,7 +268,7 @@ func TestRunDnfCleanup_AutoApprove(t *testing.T) {
 		return exec.Command("echo", "success")
 	}
 
-	runDnfCleanup(false, true, 60)
+	require.NoError(t, runDnfCleanup(false, true, 60))
 
 	if !called {
 		t.Error("runDnfCleanup with autoApprove should have called dnf autoremove")
@@ -291,7 +291,7 @@ func TestRunAptCleanup_AutoApprove(t *testing.T) {
 		return exec.Command("echo", "success")
 	}
 
-	runAptCleanup(false, true, 60)
+	require.NoError(t, runAptCleanup(false, true, 60))
 
 	if !called {
 		t.Error("runAptCleanup with autoApprove should have called apt-get autoremove")
@@ -340,9 +340,28 @@ func TestCleanupSelection(t *testing.T) {
 				calls = append(calls, name+" "+strings.Join(args, " "))
 				return exec.Command("echo", "success")
 			}
-			executeCleanupOperations(ops, false, false, tc.seconds)
+			require.NoError(t, executeCleanupOperations(ops, false, false, tc.seconds))
 			require.Equal(t, !tc.noTTY, prompted)
 			require.Equal(t, tc.want, calls)
 		})
 	}
+}
+
+func TestLinuxMaintenanceFailures(t *testing.T) {
+	oldExec, oldProgress := execCommand, ui.DisableProgress
+	t.Cleanup(func() { execCommand, ui.DisableProgress = oldExec, oldProgress })
+	ui.DisableProgress = true
+	var calls []string
+	execCommand = func(name string, args ...string) *exec.Cmd {
+		calls = append(calls, name+" "+strings.Join(args, " "))
+		return exec.Command("false")
+	}
+	require.ErrorContains(t, updateFedora(false, true, 0), "DNF")
+	require.ErrorContains(t, updateDebianUbuntu(false, true, 0), "APT (update)")
+	require.Len(t, calls, 2)
+	ops := []cleanupOperation{{Command: "apt-get autoremove"}, {Command: "docker system prune"}}
+	err := executeCleanupOperations(ops, false, true, 0)
+	require.ErrorContains(t, err, "2 of 2")
+	require.ErrorContains(t, err, "apt-get autoremove")
+	require.ErrorContains(t, err, "docker system prune")
 }
