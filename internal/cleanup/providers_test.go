@@ -147,6 +147,17 @@ func TestUnavailable(t *testing.T) {
 	}
 }
 
+func TestPromptWaitsIndefinitelyByDefault(t *testing.T) {
+	_, calls := fakeHost(t)
+	MultiSelectPrompt = func(_ string, _, _ []string, timeout time.Duration) ([]string, error) {
+		require.Zero(t, timeout)
+		return nil, context.Canceled
+	}
+	_, err := RunSystemCleanup(SystemCleanOptions{Docker: true})
+	require.ErrorIs(t, err, context.Canceled)
+	require.Empty(t, *calls)
+}
+
 func TestPromptCancellationAndDockerDeselection(t *testing.T) {
 	_, calls := fakeHost(t)
 	opts := SystemCleanOptions{Docker: true, CleanupTimeout: 5}

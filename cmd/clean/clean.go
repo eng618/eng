@@ -122,7 +122,8 @@ func init() {
 		BoolVarP(&dryRunFlagCleanSys, "dry-run", "n", false, "Preview operations without modifying the system")
 	CleanCmd.Flags().
 		BoolVarP(&yesFlagCleanSys, "yes", "y", false, "Approve defaults or the specified cache selection without prompting")
-	CleanCmd.Flags().IntVar(&timeoutFlagCleanSys, "cleanup-timeout", 60, "Timeout in seconds for interactive prompt")
+	CleanCmd.Flags().IntVar(&timeoutFlagCleanSys, "cleanup-timeout", 0,
+		"Interactive selection timeout in seconds (0 disables the timeout)")
 }
 
 // ReadOnly reports whether the parsed cleanup flags request a nonmutating preview.

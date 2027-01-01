@@ -5,6 +5,12 @@ import (
 	"testing"
 )
 
+func TestCleanPromptHasNoDefaultTimeout(t *testing.T) {
+	if got := CleanCmd.Flags().Lookup("cleanup-timeout").DefValue; got != "0" {
+		t.Fatalf("expected no default timeout, got %s seconds", got)
+	}
+}
+
 func TestCleanCommandHelp(t *testing.T) {
 	buf := new(bytes.Buffer)
 	CleanCmd.SetOut(buf)

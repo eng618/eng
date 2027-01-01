@@ -37,7 +37,7 @@ eng clean [flags]
       --all-images[=true|false]   Prune all unused Docker images regardless of age
       --asdf[=true|false]         Clean outdated asdf tool versions (default true)
       --brew[=true|false]         Clean Homebrew caches (default true)
-      --cleanup-timeout int       Timeout in seconds for interactive prompt (default 60)
+      --cleanup-timeout int       Interactive selection timeout in seconds (0 disables the timeout)
       --dev-caches[=true|false]   Limit cleanup to routine developer caches
       --docker[=true|false]       Include Docker container & image cleanup (default true)
   -n, --dry-run[=true|false]      Preview operations without modifying the system

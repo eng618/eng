@@ -352,10 +352,6 @@ func selectTasksToRun(tasks []CleanupTask, opts SystemCleanOptions) ([]CleanupTa
 	if opts.AutoApprove {
 		return selected, nil
 	}
-	timeout := opts.CleanupTimeout
-	if timeout <= 0 {
-		timeout = 30
-	}
 	if MultiSelectPrompt == nil {
 		return nil, fmt.Errorf("cleanup prompt unavailable")
 	}
@@ -363,7 +359,7 @@ func selectTasksToRun(tasks []CleanupTask, opts SystemCleanOptions) ([]CleanupTa
 		"Select cleanup operations",
 		options,
 		defaults,
-		time.Duration(timeout)*time.Second,
+		time.Duration(opts.CleanupTimeout)*time.Second,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("cleanup canceled: %w", err)
