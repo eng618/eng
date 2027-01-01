@@ -84,6 +84,9 @@ func showInventory(title string, tasks []CleanupTask) {
 	slices.SortStableFunc(tasks, func(a, b CleanupTask) int { return cmp.Compare(b.size, a.size) })
 	log.Console("\n%s\n%-24s %12s %16s  %s\n", title, "ID", "Stored", "Est. reclaimable", "Description")
 	for _, t := range tasks {
+		if t.optional {
+			t.Label = "[optional] " + t.Label
+		}
 		estimate := sizeText(t.estimate)
 		if t.Category == "" {
 			estimate = "—"

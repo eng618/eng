@@ -13,6 +13,7 @@ dart, bun, pnpm, uv). --only accepts these IDs plus npm, go-modules, pip and
 xcode-derived-data. Full clears can require downloads or rebuilds.
 
 --scan includes report-only storage. --dry-run previews available operations.
+Items marked [optional] start unchecked. Unavailable --only IDs fail even in preview.
 Both skip prompts and cleanup. Sizes may overlap and pruning may free less.
 
 ```

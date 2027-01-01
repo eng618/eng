@@ -61,10 +61,22 @@ func RunSystemCleanup(opts SystemCleanOptions) (*Report, error) {
 		if err != nil {
 			return report, err
 		}
+		if scoped {
+			for i := range dev {
+				dev[i].optional = false
+			}
+		}
 		tasks = append(tasks, dev...)
 	}
 	if !scoped && opts.Docker && IsDockerAvailable() {
 		tasks = append(tasks, CleanupTask{ID: "docker", Label: "Docker images and build cache", Category: "Containers"})
+	}
+	if len(opts.Only) > 0 {
+		for _, id := range opts.Only {
+			if !slices.ContainsFunc(tasks, func(t CleanupTask) bool { return t.ID == id }) {
+				return report, fmt.Errorf("requested cache %q unavailable", id)
+			}
+		}
 	}
 	if !opts.AutoApprove || opts.Scan || opts.DryRun {
 		var wg sync.WaitGroup
@@ -79,13 +91,6 @@ func RunSystemCleanup(opts SystemCleanOptions) (*Report, error) {
 			showInformation(distro.RawOS, tasks)
 		}
 		return report, nil
-	}
-	if len(opts.Only) > 0 {
-		for _, id := range opts.Only {
-			if !slices.ContainsFunc(tasks, func(t CleanupTask) bool { return t.ID == id }) {
-				return report, fmt.Errorf("requested cache %q unavailable", id)
-			}
-		}
 	}
 	if len(tasks) == 0 {
 		log.Message("No cleanup operations available.")
@@ -343,7 +348,7 @@ func selectTasksToRun(tasks []CleanupTask, opts SystemCleanOptions) ([]CleanupTa
 			label := fmt.Sprintf("[%s] %s (%s)", group, t.Label, sizeText(t.size))
 			options = append(options, label)
 			byLabel[label] = t
-			if !t.optional || opts.DevCaches || len(opts.Only) > 0 {
+			if !t.optional {
 				defaults = append(defaults, label)
 				selected = append(selected, t)
 			}

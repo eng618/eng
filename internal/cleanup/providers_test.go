@@ -117,6 +117,7 @@ func TestScopes(t *testing.T) {
 			if tc.opts.Scan || tc.opts.DryRun {
 				require.Contains(t, buf.String(), "Est. reclaimable")
 				require.Contains(t, buf.String(), "Docker images")
+				require.Contains(t, buf.String(), "[optional]")
 				require.Equal(t, tc.opts.Scan, strings.Contains(buf.String(), "Information only"))
 			}
 		})
@@ -246,4 +247,25 @@ func TestInventoryOrder(t *testing.T) {
 	require.Equal(t, "missing", tasks[2].ID)
 	require.Contains(t, buf.String(), "unknown")
 	require.Equal(t, "go\n  1.0", inactiveVersions("go\n *2.0\n  1.0"))
+}
+
+func TestScopedPreview(t *testing.T) {
+	_, calls := fakeHost(t)
+	var buf bytes.Buffer
+	log.SetWriters(&buf, &buf)
+	defer log.ResetWriters()
+	for _, opts := range []SystemCleanOptions{{DryRun: true}, {Scan: true}} {
+		opts.Only = []string{"npx"}
+		buf.Reset()
+		_, err := RunSystemCleanup(opts)
+		require.NoError(t, err)
+		require.Contains(t, buf.String(), "npx")
+		require.NotContains(t, buf.String(), "[optional]")
+		look := lookPath
+		lookPath = func(string) (string, error) { return "", os.ErrNotExist }
+		_, err = RunSystemCleanup(opts)
+		lookPath = look
+		require.ErrorContains(t, err, "unavailable")
+		require.Empty(t, *calls)
+	}
 }
