@@ -34,6 +34,7 @@ Dry, complete, exhaustive. No narrative, just facts.
 
 Background, design rationale, and context.
 
+- [CLI workflows](explanation/workflows.md) — visual maps, platform differences and ranked improvements.
 - [Architecture](explanation/architecture.md) — modules, principles, config, dependencies.
 - [Telemetry](explanation/telemetry.md) — privacy model, event schema, OpenPanel dashboards.
 - [Roadmap](ROADMAP.md) — completed UI/UX roadmap and dropped items (project history).
