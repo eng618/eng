@@ -166,6 +166,7 @@ A comma-separated list of PIDs may be provided to kill multiple processes, e.g.
 "eng kill process 1234,5678".
 
 If no PID is provided or --interactive is used, it lists running processes for selection.
+Use --dry-run to preview PIDs, process names and the signal without sending it.
 Requires 'ps' and 'kill' commands to be available on the system.
 Primarily intended for Unix-like systems (Linux, macOS).`,
 	Args: cobra.MaximumNArgs(1),
@@ -204,7 +205,12 @@ Primarily intended for Unix-like systems (Linux, macOS).`,
 			}
 		}
 
+		dryRun, _ := cmd.Flags().GetBool("dry-run")
 		for _, pidStr := range pidList {
+			if dryRun {
+				previewProcess(pidStr, processSignal)
+				continue
+			}
 			killProcess(pidStr, processSignal, isVerbose)
 		}
 	},
@@ -259,7 +265,18 @@ func killProcess(pidStr, signal string, isVerbose bool) {
 	}
 }
 
+func previewProcess(pid, signal string) {
+	output, err := execCommand("ps", "-p", pid, "-o", "comm=").Output()
+	name := strings.TrimSpace(string(output))
+	if err != nil || name == "" {
+		log.Warn("Cannot identify PID %s. No signal sent.", pid)
+		return
+	}
+	log.Message("Would send signal %s to PID %s (%s)", signal, pid, name)
+}
+
 func init() {
+	KillProcessCmd.Flags().BoolP("dry-run", "n", false, "Preview targets without sending a signal")
 	KillProcessCmd.Flags().
 		BoolVarP(&processInteractive, "interactive", "i", false, "List processes interactively for selection")
 	KillProcessCmd.Flags().

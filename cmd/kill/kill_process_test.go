@@ -2,6 +2,7 @@ package kill
 
 import (
 	"bytes"
+	"os/exec"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -118,4 +119,27 @@ func TestKillProcessCmd_InvalidPID_ExitsEarly(t *testing.T) {
 			assert.NotContains(t, out, "Attempting to kill process with PID")
 		})
 	}
+}
+
+func TestProcessDryRun(t *testing.T) {
+	old := execCommand
+	t.Cleanup(func() { execCommand = old })
+	var buf bytes.Buffer
+	log.SetWriters(&buf, &buf)
+	defer log.ResetWriters()
+	execCommand = func(name string, args ...string) *exec.Cmd {
+		assert.Equal(t, "ps", name)
+		assert.Equal(t, []string{"-p", args[1], "-o", "comm="}, args)
+		if args[1] == "456" {
+			return exec.Command("false")
+		}
+		return exec.Command("echo", "worker")
+	}
+	flag := KillProcessCmd.Flags().Lookup("dry-run")
+	changed := flag.Changed
+	t.Cleanup(func() { assert.NoError(t, flag.Value.Set("false")); flag.Changed = changed })
+	assert.NoError(t, KillProcessCmd.Flags().Set("dry-run", "true"))
+	KillProcessCmd.Run(KillProcessCmd, []string{"123,456"})
+	assert.Contains(t, buf.String(), "signal 9 to PID 123 (worker)")
+	assert.Contains(t, buf.String(), "Cannot identify PID 456")
 }
