@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -28,7 +29,11 @@ var UpdateCmd = &cobra.Command{
 	Use:     "update",
 	Aliases: []string{"upgrade", "u"},
 	Short:   "Update the system and perform maintenance",
-	Long:    `This command updates the system, Homebrew packages, asdf plugins, flatpak packages, and performs cleanup operations.`,
+	Long: `This command updates the system, Homebrew packages, asdf plugins, flatpak packages, and performs cleanup operations.
+
+APT and DNF cleanup waits for your selection by default. A timeout, cancellation,
+or missing interactive terminal skips that cleanup and continues later update steps.
+Use --yes to approve all listed cleanup operations, including Docker pruning when available.`,
 	Run: func(cmd *cobra.Command, _args []string) {
 		headerStyle := lipgloss.NewStyle().
 			Bold(true).
@@ -88,7 +93,8 @@ var BrewCmd = &cobra.Command{
 
 func init() {
 	UpdateCmd.Flags().BoolP("yes", "y", false, "Auto-approve cleanup operations without prompting")
-	UpdateCmd.Flags().Int("cleanup-timeout", 60, "Timeout in seconds for cleanup confirmation prompt")
+	UpdateCmd.Flags().Int("cleanup-timeout", 0,
+		"APT/DNF cleanup selection timeout in seconds (0 disables the timeout)")
 	UpdateCmd.AddCommand(BrewCmd)
 	UpdateCmd.AddCommand(UpdateIdeCmd)
 }
@@ -332,42 +338,33 @@ func runAptCleanup(isVerbose, autoApprove bool, cleanupTimeout int) {
 	executeCleanupOperations(ops, isVerbose, autoApprove, cleanupTimeout)
 }
 
+var (
+	cleanupPrompt      = ui.MultiSelectWithTimeout
+	cleanupInteractive = func() bool { return ui.IsTerminal(os.Stdin) && ui.IsTerminal(os.Stdout) }
+)
+
 func executeCleanupOperations(availableOps []cleanupOperation, isVerbose, autoApprove bool, cleanupTimeout int) {
-	var selectedOps []cleanupOperation
-	if autoApprove {
-		selectedOps = availableOps
-	} else {
-		resultCh := make(chan []cleanupOperation, 1)
-
-		go func() {
-			var options []string
-			opMap := make(map[string]cleanupOperation)
-			for _, op := range availableOps {
-				options = append(options, op.Label)
-				opMap[op.Label] = op
+	selectedOps := availableOps
+	if !autoApprove {
+		if !cleanupInteractive() {
+			log.Message("Skipping APT/DNF cleanup without an interactive terminal.")
+			return
+		}
+		options := make([]string, 0, len(availableOps))
+		for _, op := range availableOps {
+			options = append(options, op.Label)
+		}
+		selected, err := cleanupPrompt("Select cleanup operations to run:", options, options,
+			time.Duration(cleanupTimeout)*time.Second)
+		if err != nil {
+			log.Warn("Skipping APT/DNF cleanup: %v", err)
+			return
+		}
+		selectedOps = nil
+		for _, op := range availableOps {
+			if slices.Contains(selected, op.Label) {
+				selectedOps = append(selectedOps, op)
 			}
-
-			selected, err := ui.MultiSelect("Select cleanup operations to run:", options, options)
-			if err != nil {
-				resultCh <- nil
-				return
-			}
-
-			var mapped []cleanupOperation
-			for _, s := range selected {
-				if op, ok := opMap[s]; ok {
-					mapped = append(mapped, op)
-				}
-			}
-			resultCh <- mapped
-		}()
-
-		select {
-		case res := <-resultCh:
-			selectedOps = res
-		case <-time.After(time.Duration(cleanupTimeout) * time.Second):
-			log.Message("\nTimeout reached (%d seconds). Auto-selecting all cleanup operations...", cleanupTimeout)
-			selectedOps = availableOps
 		}
 	}
 

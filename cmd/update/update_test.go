@@ -1,9 +1,13 @@
 package update
 
 import (
+	"context"
 	"os/exec"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/stretchr/testify/require"
 
 	"github.com/eng618/eng/internal/sysinfo"
 	"github.com/eng618/eng/internal/ui"
@@ -291,5 +295,54 @@ func TestRunAptCleanup_AutoApprove(t *testing.T) {
 
 	if !called {
 		t.Error("runAptCleanup with autoApprove should have called apt-get autoremove")
+	}
+}
+
+func TestCleanupSelection(t *testing.T) {
+	require.Equal(t, "0", UpdateCmd.Flags().Lookup("cleanup-timeout").DefValue)
+	oldPrompt, oldInteractive, oldExec, oldProgress := cleanupPrompt, cleanupInteractive, execCommand, ui.DisableProgress
+	t.Cleanup(func() {
+		cleanupPrompt, cleanupInteractive, execCommand, ui.DisableProgress = oldPrompt, oldInteractive, oldExec, oldProgress
+	})
+	ui.DisableProgress = true
+	ops := []cleanupOperation{
+		{Label: "Packages", Command: "apt-get autoremove"},
+		{Label: "Docker", Command: "docker system prune"},
+	}
+	for _, tc := range []struct {
+		name           string
+		seconds        int
+		noTTY          bool
+		err            error
+		selected, want []string
+	}{
+		{name: "cancel", err: context.Canceled},
+		{name: "timeout", seconds: 5, err: context.DeadlineExceeded},
+		{name: "no terminal", noTTY: true},
+		{name: "empty"},
+		{name: "only packages", selected: []string{"Packages"}, want: []string{"sudo apt-get autoremove -y"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var calls []string
+			prompted := false
+			cleanupInteractive = func() bool { return !tc.noTTY }
+			cleanupPrompt = func(_ string, options, defaults []string, timeout time.Duration) ([]string, error) {
+				prompted = true
+				require.Equal(t, time.Duration(tc.seconds)*time.Second, timeout)
+				require.Equal(t, []string{"Packages", "Docker"}, options)
+				require.Equal(t, options, defaults)
+				if tc.err != nil {
+					return defaults, tc.err
+				}
+				return tc.selected, nil
+			}
+			execCommand = func(name string, args ...string) *exec.Cmd {
+				calls = append(calls, name+" "+strings.Join(args, " "))
+				return exec.Command("echo", "success")
+			}
+			executeCleanupOperations(ops, false, false, tc.seconds)
+			require.Equal(t, !tc.noTTY, prompted)
+			require.Equal(t, tc.want, calls)
+		})
 	}
 }

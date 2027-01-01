@@ -6,6 +6,10 @@ Update the system and perform maintenance
 
 This command updates the system, Homebrew packages, asdf plugins, flatpak packages, and performs cleanup operations.
 
+APT and DNF cleanup waits for your selection by default. A timeout, cancellation,
+or missing interactive terminal skips that cleanup and continues later update steps.
+Use --yes to approve all listed cleanup operations, including Docker pruning when available.
+
 ```
 eng update [flags]
 ```
@@ -13,7 +17,7 @@ eng update [flags]
 ### Options
 
 ```
-      --cleanup-timeout int   Timeout in seconds for cleanup confirmation prompt (default 60)
+      --cleanup-timeout int   APT/DNF cleanup selection timeout in seconds (0 disables the timeout)
   -h, --help[=true|false]     help for update
   -y, --yes[=true|false]      Auto-approve cleanup operations without prompting
 ```
