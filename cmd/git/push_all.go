@@ -1,7 +1,6 @@
 package git
 
 import (
-	"fmt"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -12,7 +11,6 @@ import (
 	"github.com/eng618/eng/internal/repo"
 	"github.com/eng618/eng/internal/runlog"
 	"github.com/eng618/eng/internal/ui"
-	"github.com/eng618/eng/internal/ui/theme"
 )
 
 // PushAllCmd defines the cobra command for pushing all git repositories.
@@ -67,11 +65,9 @@ var PushAllCmd = &cobra.Command{
 		defer stopLog()
 		defer runlog.Finish(logPath)
 
-		successCount := 0
-		failureCount := 0
-		skippedCount := 0
+		results := make([]batchResult, len(repos))
 
-		for _, repoPath := range repos {
+		for i, repoPath := range repos {
 			repoName := filepath.Base(repoPath)
 			log.Verbose(setup.IsVerbose, "Checking repository: %s", repoName)
 
@@ -79,15 +75,14 @@ var PushAllCmd = &cobra.Command{
 				hasUnpushed, err := hasUnpushedCommits(repoPath)
 				if err != nil {
 					log.Error("  [DRY RUN] Failed to check for unpushed commits: %s", err)
-					failureCount++
+					results[i] = batchResult{failedStage: "unpushed check"}
 					continue
 				}
 				if hasUnpushed {
 					log.Info("  [DRY RUN] Would push repository at: %s", repoPath)
-					successCount++
 				} else {
 					log.Verbose(setup.IsVerbose, "  [DRY RUN] No unpushed commits, skipping: %s", repoPath)
-					skippedCount++
+					results[i] = batchResult{current: true}
 				}
 				continue
 			}
@@ -96,13 +91,13 @@ var PushAllCmd = &cobra.Command{
 			hasUnpushed, err := hasUnpushedCommits(repoPath)
 			if err != nil {
 				log.Error("  Failed to check for unpushed commits: %s", err)
-				failureCount++
+				results[i] = batchResult{failedStage: "unpushed check"}
 				continue
 			}
 
 			if !hasUnpushed {
 				log.Verbose(setup.IsVerbose, "  No unpushed commits, skipping: %s", repoName)
-				skippedCount++
+				results[i] = batchResult{current: true}
 				continue
 			}
 
@@ -110,7 +105,7 @@ var PushAllCmd = &cobra.Command{
 			isDirty, err := repo.IsDirty(cmd.Context(), repoPath)
 			if err != nil {
 				log.Error("  Failed to check repository status: %s", err)
-				failureCount++
+				results[i] = batchResult{failedStage: "status"}
 				continue
 			}
 
@@ -121,26 +116,14 @@ var PushAllCmd = &cobra.Command{
 			// Push commits
 			if err := pushRepository(repoPath, force); err != nil {
 				log.Error("  Failed to push %s: %s", repoName, err)
-				failureCount++
+				results[i] = batchResult{failedStage: "push"}
 				continue
 			}
 
 			log.Success("  Successfully pushed %s", repoName)
-			successCount++
 		}
 
-		summaryMsg := fmt.Sprintf(
-			"Push completed: %d successful, %d failed, %d skipped across %d repositories.",
-			successCount,
-			failureCount,
-			skippedCount,
-			len(repos),
-		)
-		if failureCount > 0 {
-			theme.WarningMessage(summaryMsg)
-		} else {
-			theme.SuccessMessage(summaryMsg)
-		}
+		printBatchSummary("Push", repos, results, setup.DryRun)
 	},
 }
 

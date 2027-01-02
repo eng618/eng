@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"sync/atomic"
 
 	"github.com/spf13/cobra"
 	"golang.org/x/sync/errgroup"
@@ -13,7 +12,6 @@ import (
 	"github.com/eng618/eng/internal/repo"
 	"github.com/eng618/eng/internal/runlog"
 	"github.com/eng618/eng/internal/ui"
-	"github.com/eng618/eng/internal/ui/theme"
 )
 
 // SyncAllCmd defines the cobra command for syncing all git repositories.
@@ -51,8 +49,7 @@ Use --force to overwrite local tags when remotes move them
 		defer stopLog()
 		defer runlog.Finish(logPath)
 
-		var successCount atomic.Int32
-		var failureCount atomic.Int32
+		results := make([]batchResult, len(repos))
 
 		multi, err := ui.NewMultiSpinner()
 		if err != nil {
@@ -64,15 +61,14 @@ Use --force to overwrite local tags when remotes move them
 		var eg errgroup.Group
 		eg.SetLimit(10) // Concurrent sync limit
 
-		for _, repoPath := range repos {
-			rPath := repoPath // capture loop variable
+		for i, repoPath := range repos {
+			rPath := repoPath
 			eg.Go(func() error {
 				repoName := filepath.Base(rPath)
 
 				if setup.DryRun {
 					spinner := multi.AddSpinner(fmt.Sprintf("[DRY RUN] Would sync repository at: %s", rPath))
 					spinner.Success()
-					successCount.Add(1)
 					return nil
 				}
 
@@ -83,7 +79,7 @@ Use --force to overwrite local tags when remotes move them
 				spinner.UpdateText(fmt.Sprintf("Fetching %s...", repoName))
 				if err := fetchRepository(cmd.Context(), rPath, setup.Force); err != nil {
 					spinner.Fail(fmt.Sprintf("Failed to fetch %s: %s", repoName, err))
-					failureCount.Add(1)
+					results[i] = batchResult{failedStage: "fetch"}
 					return nil
 				}
 
@@ -91,13 +87,13 @@ Use --force to overwrite local tags when remotes move them
 				isDirty, err := repo.IsDirty(cmd.Context(), rPath)
 				if err != nil {
 					spinner.Fail(fmt.Sprintf("Failed to check status for %s: %s", repoName, err))
-					failureCount.Add(1)
+					results[i] = batchResult{failedStage: "status"}
 					return nil
 				}
 
 				if isDirty {
 					spinner.Warning(fmt.Sprintf("Repository %s has uncommitted changes, skipping pull...", repoName))
-					failureCount.Add(1)
+					results[i] = batchResult{dirty: true}
 					return nil
 				}
 
@@ -105,12 +101,11 @@ Use --force to overwrite local tags when remotes move them
 				spinner.UpdateText(fmt.Sprintf("Pulling %s...", repoName))
 				if err := pullRepository(cmd.Context(), rPath, setup.Force); err != nil {
 					spinner.Fail(fmt.Sprintf("Failed to pull latest code for %s: %s", repoName, err))
-					failureCount.Add(1)
+					results[i] = batchResult{failedStage: "pull"}
 					return nil
 				}
 
 				spinner.Success(fmt.Sprintf("Successfully synced %s", repoName))
-				successCount.Add(1)
 				return nil
 			})
 		}
@@ -118,17 +113,7 @@ Use --force to overwrite local tags when remotes move them
 		_ = eg.Wait()
 		multi.Stop()
 
-		summaryMsg := fmt.Sprintf(
-			"Sync completed: %d successful, %d failed across %d repositories.",
-			successCount.Load(),
-			failureCount.Load(),
-			len(repos),
-		)
-		if failureCount.Load() > 0 {
-			theme.WarningMessage(summaryMsg)
-		} else {
-			theme.SuccessMessage(summaryMsg)
-		}
+		printBatchSummary("Sync", repos, results, setup.DryRun)
 	},
 }
 

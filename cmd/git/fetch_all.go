@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
-	"sync/atomic"
 
 	"github.com/spf13/cobra"
 	"golang.org/x/sync/errgroup"
@@ -14,7 +13,6 @@ import (
 	"github.com/eng618/eng/internal/repo"
 	"github.com/eng618/eng/internal/runlog"
 	"github.com/eng618/eng/internal/ui"
-	"github.com/eng618/eng/internal/ui/theme"
 )
 
 // FetchAllCmd defines the cobra command for fetching all git repositories.
@@ -52,8 +50,7 @@ Use --force to overwrite local tags when remotes move them
 		defer stopLog()
 		defer runlog.Finish(logPath)
 
-		var successCount atomic.Int32
-		var failureCount atomic.Int32
+		results := make([]batchResult, len(repos))
 
 		multi, err := ui.NewMultiSpinner()
 		if err != nil {
@@ -65,15 +62,14 @@ Use --force to overwrite local tags when remotes move them
 		var eg errgroup.Group
 		eg.SetLimit(10) // Concurrent fetch limit
 
-		for _, repoPath := range repos {
-			rPath := repoPath // capture loop variable
+		for i, repoPath := range repos {
+			rPath := repoPath
 			eg.Go(func() error {
 				repoName := filepath.Base(rPath)
 
 				if setup.DryRun {
 					spinner := multi.AddSpinner(fmt.Sprintf("[DRY RUN] Would fetch repository at: %s", rPath))
 					spinner.Success()
-					successCount.Add(1)
 					return nil
 				}
 
@@ -82,12 +78,11 @@ Use --force to overwrite local tags when remotes move them
 				// Perform git fetch (force overwrites moved tags when --force is set).
 				if err := fetchRepository(cmd.Context(), rPath, setup.Force); err != nil {
 					spinner.Fail(fmt.Sprintf("Failed to fetch %s: %s", repoName, err))
-					failureCount.Add(1)
+					results[i] = batchResult{failedStage: "fetch"}
 					return nil
 				}
 
 				spinner.Success(fmt.Sprintf("Fetched %s", repoName))
-				successCount.Add(1)
 				return nil
 			})
 		}
@@ -95,17 +90,7 @@ Use --force to overwrite local tags when remotes move them
 		_ = eg.Wait()
 		multi.Stop()
 
-		summaryMsg := fmt.Sprintf(
-			"Fetch completed: %d successful, %d failed across %d repositories.",
-			successCount.Load(),
-			failureCount.Load(),
-			len(repos),
-		)
-		if failureCount.Load() > 0 {
-			theme.WarningMessage(summaryMsg)
-		} else {
-			theme.SuccessMessage(summaryMsg)
-		}
+		printBatchSummary("Fetch", repos, results, setup.DryRun)
 	},
 }
 
