@@ -53,3 +53,11 @@ func TestPruneConfirmation(t *testing.T) {
 	require.Contains(t, question, "anonymous volumes")
 	require.NotContains(t, question, "build cache")
 }
+
+func TestPruneWithoutTerminal(t *testing.T) {
+	oldConfirm, oldProgress := ui.Confirm, ui.DisableProgress
+	t.Cleanup(func() { ui.Confirm, ui.DisableProgress = oldConfirm, oldProgress })
+	ui.DisableProgress = true
+	ui.Confirm = func(string, bool) (bool, error) { return false, ui.ErrNoTerminal }
+	require.ErrorIs(t, cleanCmd.RunE(cleanCmd, nil), ui.ErrNoTerminal)
+}

@@ -1,6 +1,7 @@
 package compose
 
 import (
+	"errors"
 	"strings"
 
 	"github.com/charmbracelet/lipgloss"
@@ -45,6 +46,9 @@ Use the --volumes (-v) flag to also prune unused anonymous volumes.`,
 
 		if !yesFlagClean && !dryRunFlagClean {
 			confirm, err := ui.Confirm(pruneQuestion(), false)
+			if errors.Is(err, ui.ErrNoTerminal) {
+				return err
+			}
 			if err != nil || !confirm {
 				log.Message("Docker cleanup cancelled.")
 				return nil
