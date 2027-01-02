@@ -1,5 +1,44 @@
 <a name="unreleased"></a>
 
+## [1.71.0](https://github.com/eng618/eng/compare/v1.70.0...v1.71.0) (2027-01-02)
+
+
+### Features
+
+* **clean:** Show progress for slow scans and honor cancellation before cleanup ([63952b5](https://github.com/eng618/eng/commit/63952b549c2f51a4b7e7b59ae3955509e49832a0))
+* **clean:** Update cleanup timeout to 0 for indefinite wait and adjust documentation ([1fa2b9f](https://github.com/eng618/eng/commit/1fa2b9f9ff091270f78392984c381bb01d0fed44))
+* **kill:** Preview process names and signals with --dry-run ([ad33d64](https://github.com/eng618/eng/commit/ad33d640106e66022846e75b443739b674454f8e))
+
+
+### Bug Fixes
+
+* **clean:** Validate requested caches in previews and label optional tasks ([02c00e6](https://github.com/eng618/eng/commit/02c00e6dbe9fbc93b0adb0a04432f4d59d7aa007))
+* **compose:** Report unavailable prune prompts as errors ([fa6136c](https://github.com/eng618/eng/commit/fa6136c37ba1df32c899c17923ff8c29cad5fb61))
+* **compose:** Show Docker prune scope and default confirmation to no ([f952103](https://github.com/eng618/eng/commit/f952103c69ed0108072ca206f953f34d69e44602))
+* **files:** Confirm selected count and size before bulk deletion ([2b7c4c4](https://github.com/eng618/eng/commit/2b7c4c4c60ef0a21e5c5bf7dcda4b8330b7b97b9))
+* **git:** Identify failed batch stages and separate skipped pulls ([b3a9ea1](https://github.com/eng618/eng/commit/b3a9ea13de197514c74de4161c9c547dcae9141d))
+* **logs:** Point each batch summary to its exact session log ([05febc1](https://github.com/eng618/eng/commit/05febc1907bfae671f23d698d5e884b8b136ff0d))
+* **project:** Qualify repository summaries and distinguish blocked pulls ([cb3f692](https://github.com/eng618/eng/commit/cb3f6927eeeb2ea8dc221ffe09d59de178b6e1ed))
+* **setup:** Stop Zsh installation when confirmation fails ([b23adc2](https://github.com/eng618/eng/commit/b23adc262d8e22bd84fd2f2e86f0943ae3920e82))
+* **ui:** Require terminal input and output for confirmations and multi-selects ([8cb759a](https://github.com/eng618/eng/commit/8cb759afb774143d4f0ea9a7157f96faddda1494))
+* **update:** Prevent automatic cleanup approval on timeout ([84d0a2f](https://github.com/eng618/eng/commit/84d0a2f0a9266f0b40584e7d46f2d9fbdb3ad7cd))
+* **update:** Return failures from Linux upgrades and selected cleanup tasks ([a17787c](https://github.com/eng618/eng/commit/a17787c6989fc609888a87d96794f3e3d619a9db))
+
+
+### Documentation
+
+* Describe cleanup scan progress and cancellation ([2e6d078](https://github.com/eng618/eng/commit/2e6d078592c009e3a0c27ff8e55d4c4d6ccaab79))
+* Explain prompt behavior over SSH and pipes ([8b66d67](https://github.com/eng618/eng/commit/8b66d678226a2a06b91425ba1ce22130b03213ff))
+* Map CLI workflows and prioritize usability improvements ([c6dc517](https://github.com/eng618/eng/commit/c6dc517339c226b1c5f82be13f1357dc1a0d265c))
+* Record safer Docker and file deletion workflows ([63516a0](https://github.com/eng618/eng/commit/63516a036f5c23408cca8e38fa84d0539d7bf61e))
+* Update batch recovery audit findings ([63888f4](https://github.com/eng618/eng/commit/63888f419f3050cca99d1f372871601eea7b527e))
+* Update workflow maps and maintenance audit findings ([918e69a](https://github.com/eng618/eng/commit/918e69a9465754b60e51c859beeb7fd65a9b7f0c))
+
+
+### Miscellaneous
+
+* **deps:** Update gopsutil to v4.26.12, mergo to v1.1.0, runewidth to v0.0.34, and terminfo to v1.7.0 ([681ff3a](https://github.com/eng618/eng/commit/681ff3ab675669a28a76f12e65a47550a36b78bf))
+
 ## [1.70.0](https://github.com/eng618/eng/compare/v1.69.0...v1.70.0) (2026-12-29)
 
 
