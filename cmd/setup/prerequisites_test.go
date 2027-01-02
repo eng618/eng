@@ -409,3 +409,18 @@ func TestEnsureZsh_Missing_Install_Brew(t *testing.T) {
 		t.Error("ensureZsh with Homebrew did not call brew install zsh")
 	}
 }
+
+func TestEnsureZshPromptFailure(t *testing.T) {
+	oldLook, oldConfirm, oldExec := lookPath, ui.Confirm, execCommand
+	t.Cleanup(func() { lookPath, ui.Confirm, execCommand = oldLook, oldConfirm, oldExec })
+	lookPath = func(string) (string, error) { return "", exec.ErrNotFound }
+	promptErr := errors.New("terminal unavailable")
+	ui.Confirm = func(string, bool) (bool, error) { return true, promptErr }
+	execCommand = func(string, ...string) *exec.Cmd {
+		t.Fatal("unexpected command after prompt failure")
+		return nil
+	}
+	if err := ensureZsh(false); !errors.Is(err, promptErr) {
+		t.Fatalf("expected prompt error, got %v", err)
+	}
+}
