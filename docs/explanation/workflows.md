@@ -18,7 +18,7 @@ See the [command reference](../reference/cli/eng.md) for exact flags.
 flowchart TD
     A[eng clean] --> B{Scope}
     B -->|Default| C[Detect host tasks and Docker]
-    B -->|Only or dev-caches| D[Resolve developer caches]
+    B -->|Profile, only or dev-caches| D[Resolve developer caches]
     C --> E{Mode}
     D --> E
     E -->|Scan or dry-run| F[Measure and list candidates]
@@ -38,6 +38,26 @@ Interactive default scope also offers optional developer caches. Unscoped `-y` s
 Use `--scan` for additional report-only storage. A preview lists candidates, so its total can exceed
 what the defaults reclaim. For a repeatable narrow scope, preview `eng clean --only npx,go-build --dry-run`.
 Both preview and execution reject unavailable IDs. Entries marked `[optional]` start unchecked.
+
+### Reuse a cache selection
+
+Save a profile when you repeatedly pass the same IDs to `--only`. The save command checks the names
+without probing installed tools or clearing caches. Saving the same name again replaces the selection.
+
+```sh
+eng clean profile save daily --only npx,go-build
+eng clean profile list
+eng clean --profile daily --dry-run
+eng clean --profile daily
+```
+
+The last command opens the selection menu. Only an explicit `--yes` on that invocation bypasses it.
+Choose one of `--profile`, `--only` and `--dev-caches`. A profile cannot add Docker or system cleanup.
+
+To reuse a selection on another host, repeat the save command or copy just the `cleanup_profiles` section
+of `~/.eng.yaml`. Preview it there first. If a cache is unavailable, the command stops before deleting
+anything. Save a smaller selection under another name for that host. `eng clean profile remove daily`
+removes the saved selection and leaves caches intact.
 
 ### Update the host
 
@@ -200,21 +220,20 @@ Order reflects potential harm first, then recurring friction and implementation 
 from shared code paths without personal usage data. Small changes affect one command, medium changes span
 related paths, and large changes require shared state or recovery design.
 
-| Rank            | Evidence and impact                                                                                       | Proposed change and acceptance check                                                                                                      | Effort |
-| --------------- | --------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ------ |
-| 1 · Fixed       | [Linux update](../../cmd/update/update.go) previously approved all operations on timeout                  | Shared prompt waits indefinitely by default. Timeout, abort and missing terminal skip cleanup. Explicit approval bypasses review          | Medium |
-| 2 · Fixed       | APT/DNF failures could go unnoticed in scripts                                                            | Upgrades stop on failure. Selected cleanup failures return a count and failed commands after later steps                                  | Medium |
-| 3 · Fixed       | [Compose prune](../../cmd/compose/clean.go) and bulk deletion previously allowed Enter to approve removal | Docker pruning and both file finders now default to No at final confirmation. Explicit Docker batch flags still work                      | Medium |
-| 4 · Fixed       | [Clean preview](../../internal/cleanup/system.go) omitted unavailable IDs                                 | Explicit IDs are checked before preview and optional items are marked                                                                     | Small  |
-| 5 · Fixed       | [Process signals](../../cmd/kill/kill_process.go) lacked a preview                                        | Dry runs query process names and display the signal without invoking kill                                                                 | Small  |
-| 6 · Partial     | Shared confirmations and multi-selects require terminal input and output                                  | Missing either stream returns no choices. Review custom pickers and text prompts separately                                               | Medium |
-| 7 · Fixed       | [Cleanup measurement](../../internal/cleanup/system.go) could leave a quiet terminal during slow scans    | Each scan stage shows progress after 400 ms on a terminal. Ctrl+C cancels discovery and measurement before selection                      | Medium |
-| 8 · Fixed       | Batch summaries could obscure failed targets and point to a newer log                                     | Git lists failed stages and dirty skips. Project summaries include project names. The log command targets that run. Recovery stays manual | Medium |
-| 9 · Exploratory | Repeated cache selections across hosts may justify saved profiles                                         | First compare repeated use of scoped flags with a named preset. Require preview, report unavailable IDs and never persist approval        | Large  |
+| Rank        | Evidence and impact                                                                                       | Proposed change and acceptance check                                                                                                      | Effort |
+| ----------- | --------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| 1 · Fixed   | [Linux update](../../cmd/update/update.go) previously approved all operations on timeout                  | Shared prompt waits indefinitely by default. Timeout, abort and missing terminal skip cleanup. Explicit approval bypasses review          | Medium |
+| 2 · Fixed   | APT/DNF failures could go unnoticed in scripts                                                            | Upgrades stop on failure. Selected cleanup failures return a count and failed commands after later steps                                  | Medium |
+| 3 · Fixed   | [Compose prune](../../cmd/compose/clean.go) and bulk deletion previously allowed Enter to approve removal | Docker pruning and both file finders now default to No at final confirmation. Explicit Docker batch flags still work                      | Medium |
+| 4 · Fixed   | [Clean preview](../../internal/cleanup/system.go) omitted unavailable IDs                                 | Explicit IDs are checked before preview and optional items are marked                                                                     | Small  |
+| 5 · Fixed   | [Process signals](../../cmd/kill/kill_process.go) lacked a preview                                        | Dry runs query process names and display the signal without invoking kill                                                                 | Small  |
+| 6 · Partial | Shared confirmations and multi-selects require terminal input and output                                  | Missing either stream returns no choices. Review custom pickers and text prompts separately                                               | Medium |
+| 7 · Fixed   | [Cleanup measurement](../../internal/cleanup/system.go) could leave a quiet terminal during slow scans    | Each scan stage shows progress after 400 ms on a terminal. Ctrl+C cancels discovery and measurement before selection                      | Medium |
+| 8 · Fixed   | Batch summaries could obscure failed targets and point to a newer log                                     | Git lists failed stages and dirty skips. Project summaries include project names. The log command targets that run. Recovery stays manual | Medium |
+| 9 · Fixed   | Repeating cache IDs across hosts made routine cleanup cumbersome                                          | Named cache selections support previews and never store approval                                                                          | Medium |
 
 Check custom pickers and text prompts separately before extending the terminal policy.
-Defer automatic retries and saved profiles until repeated use justifies
-the added state. Reuse existing dashboard filters and shortcuts before adding more controls.
+Keep retries manual. Reuse existing dashboard filters and shortcuts before adding more controls.
 
 ## Verification checklist
 
