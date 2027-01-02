@@ -1,6 +1,8 @@
 package compose
 
 import (
+	"strings"
+
 	"github.com/charmbracelet/lipgloss"
 	"github.com/spf13/cobra"
 
@@ -26,6 +28,7 @@ var cleanCmd = &cobra.Command{
 	Short:   "Prune unused and dangling Docker images, build cache, and volumes",
 	Long: `Prune dangling layers, unused images older than a specified duration (default: 7 days / 168h), BuildKit build cache, and optionally unused volumes to reclaim host storage.
 
+Pruning affects the entire Docker host. Confirmation defaults to No. Use --yes to skip it.
 Use the --dry-run (-n) flag to preview reclaimable space without removing data.
 Use the --all (-a) flag to remove all unused images regardless of age.
 Use the --volumes (-v) flag to also prune unused anonymous volumes.`,
@@ -41,7 +44,7 @@ Use the --volumes (-v) flag to also prune unused anonymous volumes.`,
 		isVerbose := cmdutil.IsVerbose(cmd)
 
 		if !yesFlagClean && !dryRunFlagClean {
-			confirm, err := ui.Confirm("Are you sure you want to prune unused Docker resources?", true)
+			confirm, err := ui.Confirm(pruneQuestion(), false)
 			if err != nil || !confirm {
 				log.Message("Docker cleanup cancelled.")
 				return nil
@@ -71,6 +74,21 @@ Use the --volumes (-v) flag to also prune unused anonymous volumes.`,
 
 		return nil
 	},
+}
+
+func pruneQuestion() string {
+	images := "unused images older than " + olderThanFlagClean
+	if allFlagClean {
+		images = "all unused images"
+	}
+	targets := []string{"dangling images", images}
+	if buildCacheFlagClean {
+		targets = append(targets, "build cache")
+	}
+	if volumesFlagClean {
+		targets = append(targets, "unused anonymous volumes")
+	}
+	return "Prune these resources across the Docker host: " + strings.Join(targets, ", ") + "?"
 }
 
 func init() {

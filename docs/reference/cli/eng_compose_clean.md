@@ -6,6 +6,7 @@ Prune unused and dangling Docker images, build cache, and volumes
 
 Prune dangling layers, unused images older than a specified duration (default: 7 days / 168h), BuildKit build cache, and optionally unused volumes to reclaim host storage.
 
+Pruning affects the entire Docker host. Confirmation defaults to No. Use --yes to skip it.
 Use the --dry-run (-n) flag to preview reclaimable space without removing data.
 Use the --all (-a) flag to remove all unused images regardless of age.
 Use the --volumes (-v) flag to also prune unused anonymous volumes.
