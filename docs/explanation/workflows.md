@@ -132,7 +132,7 @@ flowchart TD
     J[tailscale up or down] --> K[Run privileged network command]
 ```
 
-`compose clean` prunes Docker resources beyond an individual stack. Its confirmation defaults to yes.
+`compose clean` prunes Docker resources beyond an individual stack. Its confirmation lists the affected resources and defaults to No.
 Immich forwards stdin and optional `--yes` to the restore script. Inspect the deployed script for its behavior.
 If SSH depends on Tailscale, establish another route before taking the interface down.
 
@@ -142,7 +142,9 @@ If SSH depends on Tailscale, establish another route before taking the interface
 flowchart TD
     A[files findAndDelete or findNonMovieFolders] --> B[Scan and show matches selected by default]
     B -->|Abort| C[Stop before deletion]
-    B -->|Submit| D[Delete selected matches]
+    B -->|Submit| L{Confirm count, size and root}
+    L -->|No or abort| C
+    L -->|Yes| D[Delete selected matches]
     E[files shred] -->|Dry run| F[Inspect targets]
     E -->|Execute| G[Confirm unless forced, then overwrite and remove]
     H[codemod] --> I[Choose migration and inspect repository diff]
@@ -190,19 +192,19 @@ Order reflects potential harm first, then recurring friction and implementation 
 from shared code paths without personal usage data. Small changes affect one command, medium changes span
 related paths, and large changes require shared state or recovery design.
 
-| Rank            | Evidence and impact                                                                                | Proposed change and acceptance check                                                                                                                              | Effort |
-| --------------- | -------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
-| 1 · Fixed       | [Linux update](../../cmd/update/update.go) previously approved all operations on timeout           | Shared prompt waits indefinitely by default. Timeout, abort and missing terminal skip cleanup. Explicit approval bypasses review                                  | Medium |
-| 2 · Fixed       | APT/DNF failures could go unnoticed in scripts                                                     | Upgrades stop on failure. Selected cleanup failures return a count and failed commands after later steps                                                          | Medium |
-| 3 · High        | [Compose prune](../../cmd/compose/clean.go) defaults to yes and file finders preselect all matches | Show scope and count with a default-no final confirmation for broad deletion. Enter alone deletes nothing. Preserve explicit batch flags                          | Medium |
-| 4 · Fixed       | [Clean preview](../../internal/cleanup/system.go) omitted unavailable IDs                          | Explicit IDs are checked before preview and optional items are marked                                                                                             | Small  |
-| 5 · Fixed       | [Process signals](../../cmd/kill/kill_process.go) lacked a preview                                 | Dry runs query process names and display the signal without invoking kill                                                                                         | Small  |
-| 6 · Medium      | Prompt guards vary between onboarding, dotfiles and maintenance                                    | Share terminal checks for interactive actions. Test terminal, redirected stdin and piped stdout separately. Missing input never grants consent or hangs           | Medium |
-| 7 · Medium      | [Cleanup measurement](../../internal/cleanup/system.go) waits for every candidate before selection | Benchmark a slow directory and show progress before the wait. Test early cancellation and keep unknown sizes distinct from zero                                   | Medium |
-| 8 · Medium      | Batch failures require correlating summaries with session logs                                     | Include a log pointer and failed targets in supported batch summaries. Test mixed outcomes and exclude credentials. Offer retry only for verified safe operations | Medium |
-| 9 · Exploratory | Repeated cache selections across hosts may justify saved profiles                                  | First compare repeated use of scoped flags with a named preset. Require preview, report unavailable IDs and never persist approval                                | Large  |
+| Rank            | Evidence and impact                                                                                       | Proposed change and acceptance check                                                                                                                              | Effort |
+| --------------- | --------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| 1 · Fixed       | [Linux update](../../cmd/update/update.go) previously approved all operations on timeout                  | Shared prompt waits indefinitely by default. Timeout, abort and missing terminal skip cleanup. Explicit approval bypasses review                                  | Medium |
+| 2 · Fixed       | APT/DNF failures could go unnoticed in scripts                                                            | Upgrades stop on failure. Selected cleanup failures return a count and failed commands after later steps                                                          | Medium |
+| 3 · Fixed       | [Compose prune](../../cmd/compose/clean.go) and bulk deletion previously allowed Enter to approve removal | Docker pruning and both file finders now default to No at final confirmation. Explicit Docker batch flags still work                                              | Medium |
+| 4 · Fixed       | [Clean preview](../../internal/cleanup/system.go) omitted unavailable IDs                                 | Explicit IDs are checked before preview and optional items are marked                                                                                             | Small  |
+| 5 · Fixed       | [Process signals](../../cmd/kill/kill_process.go) lacked a preview                                        | Dry runs query process names and display the signal without invoking kill                                                                                         | Small  |
+| 6 · Medium      | Prompt guards vary between onboarding, dotfiles and maintenance                                           | Share terminal checks for interactive actions. Test terminal, redirected stdin and piped stdout separately. Missing input never grants consent or hangs           | Medium |
+| 7 · Medium      | [Cleanup measurement](../../internal/cleanup/system.go) waits for every candidate before selection        | Benchmark a slow directory and show progress before the wait. Test early cancellation and keep unknown sizes distinct from zero                                   | Medium |
+| 8 · Medium      | Batch failures require correlating summaries with session logs                                            | Include a log pointer and failed targets in supported batch summaries. Test mixed outcomes and exclude credentials. Offer retry only for verified safe operations | Medium |
+| 9 · Exploratory | Repeated cache selections across hosts may justify saved profiles                                         | First compare repeated use of scoped flags with a named preset. Require preview, report unavailable IDs and never persist approval                                | Large  |
 
-Review broad deletion defaults at rank 3 before extracting broader prompt behavior.
+Next, compare terminal handling across prompts at rank 6.
 Measure rank 7 before changing concurrency. Defer automatic retries and saved profiles until repeated use justifies
 the added state. Reuse existing dashboard filters and shortcuts before adding more controls.
 
