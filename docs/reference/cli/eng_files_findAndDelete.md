@@ -8,6 +8,7 @@ Recursively scan the provided directory for files of types selected by the user
 and delete them after an interactive confirmation. Use --list-extensions to list
 all file extensions in the directory instead. Use --filename to target a specific
 filename, --glob for glob patterns, or --ext for file extensions.
+Review the selected count and size before confirming deletion. The default is No.
 
 
 ```

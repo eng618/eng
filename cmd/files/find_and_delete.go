@@ -56,6 +56,7 @@ var FindAndDeleteCmd = &cobra.Command{
 and delete them after an interactive confirmation. Use --list-extensions to list
 all file extensions in the directory instead. Use --filename to target a specific
 filename, --glob for glob patterns, or --ext for file extensions.
+Review the selected count and size before confirming deletion. The default is No.
 `,
 	Args: cobra.ExactArgs(1),
 	Run: func(cmd *cobra.Command, args []string) {
@@ -281,6 +282,9 @@ filename, --glob for glob patterns, or --ext for file extensions.
 		}
 
 		totalToDelete := len(selectedFiles)
+		if !confirmDeletion(dir, "files", totalToDelete, selectedTotalBytes) {
+			return
+		}
 		var deleteSpinner *ui.Spinner
 		if !ui.DisableProgress {
 			deleteSpinner = ui.NewProgressSpinner(fmt.Sprintf("Deleting %d selected file(s)...", totalToDelete))
@@ -491,4 +495,18 @@ func ListExtensions(dir string) ([]string, error) {
 	}
 	sort.Strings(extensions)
 	return extensions, nil
+}
+
+func confirmDeletion(root, kind string, count int, size int64) bool {
+	if count == 0 {
+		return false
+	}
+	question := fmt.Sprintf("Permanently delete selected %s under %q? (%d selected, %s)",
+		kind, root, count, humanize.Bytes(uint64(size)))
+	ok, err := ui.Confirm(question, false)
+	if err != nil || !ok {
+		log.Info("Deletion canceled.")
+		return false
+	}
+	return true
 }

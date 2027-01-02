@@ -42,7 +42,8 @@ that do not contain video files (mp4, mkv, avi, mov, wmv, flv, webm, mpeg, mpg, 
 It identifies top-level subdirectories within the supplied directory that lack
 any such files anywhere within their structure.
 
-It calculates folder disk space, lists folder contents, and prompts for confirmation before deletion.`,
+It calculates folder disk space, lists folder contents, and prompts for confirmation before deletion.
+The final confirmation defaults to No. Deleting a folder removes all its contents.`,
 	Args: cobra.ExactArgs(1),
 	Run: func(cmd *cobra.Command, args []string) {
 		headerStyle := lipgloss.NewStyle().
@@ -155,13 +156,18 @@ It calculates folder disk space, lists folder contents, and prompts for confirma
 		}
 
 		var selectedFolders []FolderMatch
+		var selectedBytes int64
 		for _, label := range selectedLabels {
 			if fm, ok := labelMap[label]; ok {
 				selectedFolders = append(selectedFolders, fm)
+				selectedBytes += fm.SizeBytes
 			}
 		}
 
 		totalToDelete := len(selectedFolders)
+		if !confirmDeletion(directory, "folders and their contents", totalToDelete, selectedBytes) {
+			return
+		}
 		var deleteSpinner *ui.Spinner
 		if !ui.DisableProgress {
 			deleteSpinner = ui.NewProgressSpinner(fmt.Sprintf("Deleting %d non-movie folder(s)...", totalToDelete))

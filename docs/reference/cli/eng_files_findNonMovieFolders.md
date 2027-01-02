@@ -10,6 +10,7 @@ It identifies top-level subdirectories within the supplied directory that lack
 any such files anywhere within their structure.
 
 It calculates folder disk space, lists folder contents, and prompts for confirmation before deletion.
+The final confirmation defaults to No. Deleting a folder removes all its contents.
 
 ```
 eng files findNonMovieFolders [directory] [flags]
