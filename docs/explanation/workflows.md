@@ -23,6 +23,7 @@ flowchart TD
     D --> E
     E -->|Scan or dry-run| F[Measure and list candidates]
     F --> G[Stop without cleanup]
+    E -->|No terminal without batch flags| G
     E -->|Interactive| H[Measure and show multi-select]
     H -->|Cancel or explicit timeout| G
     H -->|Empty selection| G
@@ -115,6 +116,8 @@ flowchart TD
     H --> I[Review publication and key removal prompts]
 ```
 
+If Zsh is missing, setup requires a successful confirmation before installing it.
+For unattended setup, install Zsh in advance.
 On a remote host, check which home directory and credential tools are active before setup.
 A first-run wizard requires terminal input and output. Skipping it continues the original command.
 Dotfiles status also checks both streams before offering a diff. Keep secrets and key material out of diagnostics.
@@ -173,7 +176,11 @@ Session logs cover selected workflows. Preserve needed diagnostics before `logs 
 
 ## Platform comparison
 
-SSH runs the remote host's implementation. An allocated terminal and a piped command can take different paths.
+SSH runs the remote host's implementation. Shared confirmations and multi-selects require both stdin and stdout to be terminals.
+For interactive SSH, allocate a terminal with `ssh -t` and leave both streams attached.
+Redirecting stdout through a pipe also disables these prompts. For read-only pipelines, use
+`eng clean --scan` or `eng compose clean --dry-run`. Explicit `--yes` still authorizes supported
+operations. It does not provide a password for sudo.
 
 | Workflow                          | macOS                                                | Linux                                      | SSH or automation                                                                  |
 | --------------------------------- | ---------------------------------------------------- | ------------------------------------------ | ---------------------------------------------------------------------------------- |
@@ -199,12 +206,12 @@ related paths, and large changes require shared state or recovery design.
 | 3 · Fixed       | [Compose prune](../../cmd/compose/clean.go) and bulk deletion previously allowed Enter to approve removal | Docker pruning and both file finders now default to No at final confirmation. Explicit Docker batch flags still work                                              | Medium |
 | 4 · Fixed       | [Clean preview](../../internal/cleanup/system.go) omitted unavailable IDs                                 | Explicit IDs are checked before preview and optional items are marked                                                                                             | Small  |
 | 5 · Fixed       | [Process signals](../../cmd/kill/kill_process.go) lacked a preview                                        | Dry runs query process names and display the signal without invoking kill                                                                                         | Small  |
-| 6 · Medium      | Prompt guards vary between onboarding, dotfiles and maintenance                                           | Share terminal checks for interactive actions. Test terminal, redirected stdin and piped stdout separately. Missing input never grants consent or hangs           | Medium |
+| 6 · Partial     | Shared confirmations and multi-selects require terminal input and output                                  | Missing either stream returns no choices. Review custom pickers and text prompts separately                                                                       | Medium |
 | 7 · Medium      | [Cleanup measurement](../../internal/cleanup/system.go) waits for every candidate before selection        | Benchmark a slow directory and show progress before the wait. Test early cancellation and keep unknown sizes distinct from zero                                   | Medium |
 | 8 · Medium      | Batch failures require correlating summaries with session logs                                            | Include a log pointer and failed targets in supported batch summaries. Test mixed outcomes and exclude credentials. Offer retry only for verified safe operations | Medium |
 | 9 · Exploratory | Repeated cache selections across hosts may justify saved profiles                                         | First compare repeated use of scoped flags with a named preset. Require preview, report unavailable IDs and never persist approval                                | Large  |
 
-Next, compare terminal handling across prompts at rank 6.
+Check custom pickers and text prompts separately before extending the terminal policy.
 Measure rank 7 before changing concurrency. Defer automatic retries and saved profiles until repeated use justifies
 the added state. Reuse existing dashboard filters and shortcuts before adding more controls.
 
