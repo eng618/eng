@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"sync"
 
 	"golang.org/x/sync/errgroup"
@@ -122,14 +123,14 @@ func Fetch(ctx context.Context, opts FetchOptions) {
 		func(item clobberedRepo) {
 			if err := opts.RepoClient.FetchWithOptions(ctx, item.fullRepoPath, true); err != nil {
 				log.Error("Failed to fetch %s: %s", item.repoPath, err)
-				state.recordFailure(item.repoPath)
+				state.recordFailure(filepath.Join(item.projectName, item.repoPath))
 				return
 			}
 			log.Success("Fetched %s (overwrote local tags)", item.repoPath)
 			state.recordSuccess()
 		},
 		func(item clobberedRepo) {
-			state.recordFailure(item.repoPath)
+			state.recordFailure(filepath.Join(item.projectName, item.repoPath))
 		},
 	)
 
@@ -146,7 +147,7 @@ func fetchOneRepo(
 ) {
 	repoPath, err := r.GetEffectivePath()
 	if err != nil {
-		state.recordFailure(repoPath)
+		state.recordFailure(filepath.Join(projectName, repoPath))
 		return
 	}
 
@@ -156,7 +157,7 @@ func fetchOneRepo(
 			spinner := multi.AddSpinner(fmt.Sprintf("Skipping %s (not cloned)", repoPath))
 			spinner.Warning()
 		}
-		state.recordSkipped(repoPath)
+		state.recordSkipped(filepath.Join(projectName, repoPath))
 		return
 	}
 
@@ -179,7 +180,7 @@ func fetchOneRepo(
 		if opts.Yes {
 			if retryErr := opts.RepoClient.FetchWithOptions(ctx, fullRepoPath, true); retryErr != nil {
 				spinner.Fail(fmt.Sprintf("Failed to fetch %s: %s", repoPath, retryErr))
-				state.recordFailure(repoPath)
+				state.recordFailure(filepath.Join(projectName, repoPath))
 				return
 			}
 			spinner.Success(fmt.Sprintf("Fetched %s (overwrote local tags)", repoPath))
@@ -196,7 +197,7 @@ func fetchOneRepo(
 	}
 
 	spinner.Fail(fmt.Sprintf("Failed to fetch %s: %s", repoPath, err))
-	state.recordFailure(repoPath)
+	state.recordFailure(filepath.Join(projectName, repoPath))
 }
 
 func printFetchSummary(state *fetchState) {
@@ -210,12 +211,14 @@ func printFetchSummary(state *fetchState) {
 
 	if len(state.skippedRepos) > 0 {
 		log.Warn("Skipped repositories (not cloned):")
+		slices.Sort(state.skippedRepos)
 		for _, r := range state.skippedRepos {
 			log.Warn("  - %s", r)
 		}
 	}
 	if len(state.failedRepos) > 0 {
 		log.Error("Failed repositories (require manual resolution):")
+		slices.Sort(state.failedRepos)
 		for _, r := range state.failedRepos {
 			log.Error("  - %s", r)
 		}

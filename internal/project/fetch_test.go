@@ -271,7 +271,7 @@ func TestFetch_TagClobber_DeferredSequentialPrompts(t *testing.T) {
 
 	out := buf.String()
 	assert.Contains(t, out, "Fetch complete: 2 successful, 0 skipped, 1 failed")
-	assert.Contains(t, out, "  - repo2")
+	assert.Contains(t, out, "  - TestProject/repo2")
 	require.Len(t, prompted, 3)
 	assert.Contains(t, prompted[0], "TestProject/repo1")
 	assert.Contains(t, prompted[1], "TestProject/repo2")

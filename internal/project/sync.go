@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"sync"
 
 	"github.com/go-git/go-git/v5"
@@ -162,8 +163,7 @@ func syncOneRepo(
 ) {
 	repoPath, err := repoObj.GetEffectivePath()
 	if err != nil {
-		state.recordFetchFailure(repoPath)
-		state.recordPullFailure(repoPath)
+		state.recordFetchFailure(filepath.Join(projectName, repoPath))
 		return
 	}
 
@@ -173,7 +173,7 @@ func syncOneRepo(
 			spinner := multi.AddSpinner(fmt.Sprintf("Skipping %s (not cloned)", repoPath))
 			spinner.Warning()
 		}
-		state.recordSkipped(repoPath)
+		state.recordSkipped(filepath.Join(projectName, repoPath))
 		return
 	}
 
@@ -196,12 +196,12 @@ func syncOneRepo(
 	isDirty, err := opts.RepoClient.IsDirty(ctx, fullRepoPath)
 	if err != nil {
 		spinner.Fail(fmt.Sprintf("Failed to check status for %s: %s", repoPath, err))
-		state.recordPullFailure(repoPath)
+		state.recordPullFailure(filepath.Join(projectName, repoPath))
 		return
 	}
 	if isDirty {
 		spinner.Warning(fmt.Sprintf("Skipped pull for %s (has uncommitted changes)", repoPath))
-		state.recordDirty(repoPath)
+		state.recordDirty(filepath.Join(projectName, repoPath))
 		return
 	}
 
@@ -226,8 +226,7 @@ func syncFetchStep(
 		if opts.Yes {
 			if retryErr := opts.RepoClient.FetchWithOptions(ctx, fullRepoPath, true); retryErr != nil {
 				spinner.Fail(fmt.Sprintf("Fetch failed for %s: %s", repoPath, retryErr))
-				state.recordFetchFailure(repoPath)
-				state.recordPullFailure(repoPath)
+				state.recordFetchFailure(filepath.Join(projectName, repoPath))
 				return false
 			}
 			state.recordFetchSuccess()
@@ -243,8 +242,7 @@ func syncFetchStep(
 	}
 
 	spinner.Fail(fmt.Sprintf("Fetch failed for %s: %s", repoPath, err))
-	state.recordFetchFailure(repoPath)
-	state.recordPullFailure(repoPath)
+	state.recordFetchFailure(filepath.Join(projectName, repoPath))
 	return false
 }
 
@@ -277,7 +275,7 @@ func syncPullStep(
 			}
 			if retryErr != nil {
 				spinner.Fail(fmt.Sprintf("Pull failed for %s: %s", repoPath, retryErr))
-				state.recordPullFailure(repoPath)
+				state.recordPullFailure(filepath.Join(projectName, repoPath))
 				return
 			}
 			spinner.Success(fmt.Sprintf("Synced %s (overwrote local tags)", repoPath))
@@ -294,7 +292,7 @@ func syncPullStep(
 	}
 
 	spinner.Fail(fmt.Sprintf("Pull failed for %s: %s", repoPath, err))
-	state.recordPullFailure(repoPath)
+	state.recordPullFailure(filepath.Join(projectName, repoPath))
 }
 
 func resolveSyncClobbers(ctx context.Context, opts SyncOptions, state *syncState) {
@@ -306,8 +304,7 @@ func resolveSyncClobbers(ctx context.Context, opts SyncOptions, state *syncState
 		func(item clobberedRepo) {
 			if err := opts.RepoClient.FetchWithOptions(ctx, item.fullRepoPath, true); err != nil {
 				log.Error("Fetch failed for %s: %s", item.repoPath, err)
-				state.recordFetchFailure(item.repoPath)
-				state.recordPullFailure(item.repoPath)
+				state.recordFetchFailure(filepath.Join(item.projectName, item.repoPath))
 				return
 			}
 			state.recordFetchSuccess()
@@ -315,14 +312,13 @@ func resolveSyncClobbers(ctx context.Context, opts SyncOptions, state *syncState
 			syncPullAfterClobberedFetch(ctx, opts.RepoClient, item, state)
 		},
 		func(item clobberedRepo) {
-			state.recordFetchFailure(item.repoPath)
-			state.recordPullFailure(item.repoPath)
+			state.recordFetchFailure(filepath.Join(item.projectName, item.repoPath))
 		},
 	)
 
 	if aborted {
 		for _, item := range state.clobberedPull {
-			state.recordPullFailure(item.repoPath)
+			state.recordPullFailure(filepath.Join(item.projectName, item.repoPath))
 		}
 		return
 	}
@@ -339,14 +335,14 @@ func resolveSyncClobbers(ctx context.Context, opts SyncOptions, state *syncState
 			}
 			if err != nil {
 				log.Error("Pull failed for %s: %s", item.repoPath, err)
-				state.recordPullFailure(item.repoPath)
+				state.recordPullFailure(filepath.Join(item.projectName, item.repoPath))
 				return
 			}
 			log.Success("Synced %s (overwrote local tags)", item.repoPath)
 			state.recordPullSuccess()
 		},
 		func(item clobberedRepo) {
-			state.recordPullFailure(item.repoPath)
+			state.recordPullFailure(filepath.Join(item.projectName, item.repoPath))
 		},
 	)
 }
@@ -355,12 +351,12 @@ func syncPullAfterClobberedFetch(ctx context.Context, client RepoClient, item cl
 	isDirty, err := client.IsDirty(ctx, item.fullRepoPath)
 	if err != nil {
 		log.Error("Failed to check status for %s: %s", item.repoPath, err)
-		state.recordPullFailure(item.repoPath)
+		state.recordPullFailure(filepath.Join(item.projectName, item.repoPath))
 		return
 	}
 	if isDirty {
 		log.Warn("Skipped pull for %s (has uncommitted changes)", item.repoPath)
-		state.recordDirty(item.repoPath)
+		state.recordDirty(filepath.Join(item.projectName, item.repoPath))
 		return
 	}
 
@@ -376,7 +372,7 @@ func syncPullAfterClobberedFetch(ctx context.Context, client RepoClient, item cl
 	}
 	if err != nil {
 		log.Error("Pull failed for %s: %s", item.repoPath, err)
-		state.recordPullFailure(item.repoPath)
+		state.recordPullFailure(filepath.Join(item.projectName, item.repoPath))
 		return
 	}
 	log.Success("Synced %s", item.repoPath)
@@ -395,31 +391,33 @@ func printSyncSummary(state *syncState) {
 		state.skippedCount,
 	)
 
+	if state.fetchFailed > 0 {
+		log.Warn("  Pull blocked by failed fetch: %d", state.fetchFailed)
+	}
 	if len(state.dirtyRepos) > 0 {
 		log.Warn("Dirty repositories (skipped pull, require manual commit/stash):")
+		slices.Sort(state.dirtyRepos)
 		for _, r := range state.dirtyRepos {
 			log.Warn("  - %s", r)
 		}
 	}
 	if len(state.skippedRepos) > 0 {
 		log.Warn("Skipped repositories (not cloned):")
+		slices.Sort(state.skippedRepos)
 		for _, r := range state.skippedRepos {
 			log.Warn("  - %s", r)
 		}
 	}
-	if len(state.fetchFailedRepos) > 0 || len(state.pullFailedRepos) > 0 {
-		log.Error("Failed repositories (require manual resolution):")
-
-		// We'll build a unique list to avoid printing duplicates
-		failedSet := make(map[string]bool)
-		for _, r := range state.fetchFailedRepos {
-			failedSet[r] = true
+	for _, group := range []struct {
+		stage string
+		paths []string
+	}{{"Fetch", state.fetchFailedRepos}, {"Pull or status check", state.pullFailedRepos}} {
+		if len(group.paths) == 0 {
+			continue
 		}
-		for _, r := range state.pullFailedRepos {
-			failedSet[r] = true
-		}
-
-		for r := range failedSet {
+		slices.Sort(group.paths)
+		log.Error("%s failed:", group.stage)
+		for _, r := range group.paths {
 			log.Error("  - %s", r)
 		}
 	}

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"sync"
 
 	"github.com/go-git/go-git/v5"
@@ -137,14 +138,14 @@ func Pull(ctx context.Context, opts PullOptions) {
 			}
 			if err != nil {
 				log.Error("Failed to pull %s: %s", item.repoPath, err)
-				state.recordFailure(item.repoPath)
+				state.recordFailure(filepath.Join(item.projectName, item.repoPath))
 				return
 			}
 			log.Success("Pulled %s (overwrote local tags)", item.repoPath)
 			state.recordSuccess()
 		},
 		func(item clobberedRepo) {
-			state.recordFailure(item.repoPath)
+			state.recordFailure(filepath.Join(item.projectName, item.repoPath))
 		},
 	)
 
@@ -161,7 +162,7 @@ func pullOneRepo(
 ) {
 	repoPath, err := repoObj.GetEffectivePath()
 	if err != nil {
-		state.recordFailure(repoPath)
+		state.recordFailure(filepath.Join(projectName, repoPath))
 		return
 	}
 
@@ -171,7 +172,7 @@ func pullOneRepo(
 			spinner := multi.AddSpinner(fmt.Sprintf("Skipping %s (not cloned)", repoPath))
 			spinner.Warning()
 		}
-		state.recordSkipped(repoPath)
+		state.recordSkipped(filepath.Join(projectName, repoPath))
 		return
 	}
 
@@ -186,14 +187,14 @@ func pullOneRepo(
 	if err != nil {
 		spinner := multi.AddSpinner(fmt.Sprintf("Checking %s...", repoPath))
 		spinner.Fail(fmt.Sprintf("Failed to check status of %s: %s", repoPath, err))
-		state.recordFailure(repoPath)
+		state.recordFailure(filepath.Join(projectName, repoPath))
 		return
 	}
 
 	if isDirty {
 		spinner := multi.AddSpinner(fmt.Sprintf("Skipping %s (has uncommitted changes)", repoPath))
 		spinner.Warning()
-		state.recordDirty(repoPath)
+		state.recordDirty(filepath.Join(projectName, repoPath))
 		return
 	}
 
@@ -212,7 +213,8 @@ func pullOneRepo(
 
 	if !opts.Force && isTagClobberError(err) {
 		if opts.Yes {
-			handlePullClobberAutoRetry(ctx, opts.RepoClient, fullRepoPath, repoPath, spinner, state)
+			target := filepath.Join(projectName, repoPath)
+			handlePullClobberAutoRetry(ctx, opts.RepoClient, fullRepoPath, target, spinner, state)
 			return
 		}
 		spinner.Warning(fmt.Sprintf("Tag clobber detected for %s (pending confirmation)", repoPath))
@@ -225,7 +227,7 @@ func pullOneRepo(
 	}
 
 	spinner.Fail(fmt.Sprintf("Failed to pull %s: %s", repoPath, err))
-	state.recordFailure(repoPath)
+	state.recordFailure(filepath.Join(projectName, repoPath))
 }
 
 func handlePullClobberAutoRetry(
@@ -262,18 +264,21 @@ func printPullSummary(state *pullState) {
 
 	if len(state.dirtyRepos) > 0 {
 		log.Warn("Dirty repositories (skipped, require manual commit/stash):")
+		slices.Sort(state.dirtyRepos)
 		for _, r := range state.dirtyRepos {
 			log.Warn("  - %s", r)
 		}
 	}
 	if len(state.skippedRepos) > 0 {
 		log.Warn("Skipped repositories (not cloned):")
+		slices.Sort(state.skippedRepos)
 		for _, r := range state.skippedRepos {
 			log.Warn("  - %s", r)
 		}
 	}
 	if len(state.failedRepos) > 0 {
 		log.Error("Failed repositories (require manual resolution):")
+		slices.Sort(state.failedRepos)
 		for _, r := range state.failedRepos {
 			log.Error("  - %s", r)
 		}

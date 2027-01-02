@@ -239,7 +239,9 @@ func TestSync_TagClobber_DeferredSequentialPrompts(t *testing.T) {
 
 	out := buf.String()
 	assert.Contains(t, out, "Fetch: 2 successful, 1 failed")
-	assert.Contains(t, out, "Pull:  2 successful, 1 failed, 0 dirty, 0 skipped")
+	assert.Contains(t, out, "Pull:  2 successful, 0 failed, 0 dirty, 0 skipped")
+	assert.Contains(t, out, "Pull blocked by failed fetch: 1")
+	assert.Contains(t, out, "  - TestProject/repo2")
 	require.Len(t, prompted, 4)
 	assert.Contains(t, prompted[0], "fetch for TestProject/repo1")
 	assert.Contains(t, prompted[1], "fetch for TestProject/repo2")
