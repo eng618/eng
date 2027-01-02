@@ -22,7 +22,7 @@ to a file while the terminal shows only a clean summary.
 Use these subcommands to inspect past runs without re-running them.`,
 	Example: `  eng logs              # List recent session logs
   eng logs show         # Show the latest session log
-  eng logs show git-sync-all --tail 50
+  eng logs show eng-git-sync-all --tail 50
   eng logs clean        # Delete all session logs`,
 	Run: func(cmd *cobra.Command, _args []string) {
 		listLogs()

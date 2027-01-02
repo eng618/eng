@@ -107,7 +107,7 @@ func Finish(path string) {
 	if path == "" {
 		return
 	}
-	log.Info("Full log: %s (view with `eng logs show`)", path)
+	log.Info("Full log: %s (view with `eng logs show %s`)", path, filepath.Base(path))
 }
 
 func fileName(command string, t time.Time) string {

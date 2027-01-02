@@ -18,7 +18,7 @@ eng logs [flags]
 ```
   eng logs              # List recent session logs
   eng logs show         # Show the latest session log
-  eng logs show git-sync-all --tail 50
+  eng logs show eng-git-sync-all --tail 50
   eng logs clean        # Delete all session logs
 ```
 

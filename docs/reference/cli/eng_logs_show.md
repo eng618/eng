@@ -18,9 +18,9 @@ eng logs show [name] [flags]
 
 ```
   eng logs show
-  eng logs show git-sync-all
+  eng logs show eng-git-sync-all
   eng logs show --tail 50
-  eng logs show system-update -f
+  eng logs show eng-system-update -f
 ```
 
 ### Options

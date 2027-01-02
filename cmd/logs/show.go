@@ -30,9 +30,9 @@ Names accept exact matches or unique prefixes (see 'eng logs list').
 Use --tail N to show only the last N lines, or --follow to stream new
 lines like 'tail -f' until interrupted.`,
 	Example: `  eng logs show
-  eng logs show git-sync-all
+  eng logs show eng-git-sync-all
   eng logs show --tail 50
-  eng logs show system-update -f`,
+  eng logs show eng-system-update -f`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		name := ""
 		if len(args) > 0 {

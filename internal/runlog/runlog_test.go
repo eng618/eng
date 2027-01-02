@@ -1,6 +1,7 @@
 package runlog
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
 	"strings"
@@ -204,5 +205,30 @@ func TestPruneKeepsRecent(t *testing.T) {
 	newestFixture := "eng-run-" + base.Add(time.Duration(KeepRuns+4)*time.Minute).Format("20060102-150405") + ".log"
 	if !present[newestFixture] {
 		t.Errorf("expected newest fixture %s to be retained", newestFixture)
+	}
+}
+
+func TestFinishPointsToExactRun(t *testing.T) {
+	var buf bytes.Buffer
+	log.SetWriters(&buf, &buf)
+	defer log.ResetWriters()
+	Finish("")
+	if buf.Len() != 0 {
+		t.Fatal("unexpected pointer for missing log")
+	}
+	dir := testDir(t)
+	name := "eng-git-sync-all-20270101-100000.log"
+	for _, n := range []string{name, "eng-git-sync-all-20270101-100001.log"} {
+		if err := os.WriteFile(filepath.Join(dir, n), nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	Finish(filepath.Join(dir, name))
+	if !strings.Contains(buf.String(), "eng logs show "+name) {
+		t.Fatal(buf.String())
+	}
+	entry, err := Resolve(name)
+	if err != nil || entry.Name != name {
+		t.Fatalf("resolved %q: %v", entry.Name, err)
 	}
 }
