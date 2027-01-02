@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/eng618/eng/internal/execx"
-	"github.com/eng618/eng/internal/log"
 )
 
 type provider struct {
@@ -75,8 +74,8 @@ var providers = []provider{
 }
 
 // Commands contain only constant arguments. Keep discovery separate from mutation.
-var probe = func(command string) (string, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+var probe = func(parent context.Context, command string) (string, error) {
+	ctx, cancel := context.WithTimeout(parent, 10*time.Second)
 	defer cancel()
 	args := strings.Fields(command)
 	tool := args[0]
@@ -131,14 +130,14 @@ var runCacheCommand = func(command string) error {
 	return nil
 }
 
-func (p provider) cachePath(home string) (string, error) {
+func (p provider) cachePath(ctx context.Context, home string) (string, error) {
 	if p.id == "dart" {
 		if path := os.Getenv("PUB_CACHE"); path != "" {
 			return path, nil
 		}
 		return filepath.Join(home, ".pub-cache"), nil
 	}
-	path, err := probe(p.location)
+	path, err := probe(ctx, p.location)
 	if err != nil || !filepath.IsAbs(path) && p.id != "golangci-lint" {
 		return "", fmt.Errorf("cannot resolve %s", p.location)
 	}
@@ -200,7 +199,7 @@ func clearDerivedData(home string) error {
 	return nil
 }
 
-func (p provider) discover(home, platform string) (CleanupTask, error) {
+func (p provider) discover(ctx context.Context, home, platform string) (CleanupTask, error) {
 	t := CleanupTask{
 		ID:       p.id,
 		Label:    p.label,
@@ -220,16 +219,16 @@ func (p provider) discover(home, platform string) (CleanupTask, error) {
 		if _, err := lookPath(tool); err != nil {
 			return t, fmt.Errorf("%s not installed", tool)
 		}
-		help, err := probe(p.help)
+		help, err := probe(ctx, p.help)
 		if err != nil || !strings.Contains(help, p.feature) {
 			return t, fmt.Errorf("%s does not advertise %q", tool, p.feature)
 		}
-		t.path, err = p.cachePath(home)
+		t.path, err = p.cachePath(ctx, home)
 		if err != nil {
 			return t, err
 		}
 		t.Execute = func(SystemCleanOptions) (int64, string, error) {
-			path, err := p.cachePath(home)
+			path, err := p.cachePath(ctx, home)
 			if err != nil || path != t.path {
 				return 0, "", fmt.Errorf("cache location changed")
 			}
@@ -242,7 +241,9 @@ func (p provider) discover(home, platform string) (CleanupTask, error) {
 	return t, p.validate(home, t.path)
 }
 
-func developerTasks(opts SystemCleanOptions, platform string) ([]CleanupTask, error) {
+func developerTasks(
+	ctx context.Context, opts SystemCleanOptions, platform string, skip func(string, error),
+) ([]CleanupTask, error) {
 	for _, id := range opts.Only {
 		if !slices.ContainsFunc(providers, func(p provider) bool { return p.id == id }) {
 			return nil, fmt.Errorf("unknown cache ID %q", id)
@@ -257,9 +258,12 @@ func developerTasks(opts SystemCleanOptions, platform string) ([]CleanupTask, er
 		if opts.DevCaches && !p.routine || len(opts.Only) > 0 && !slices.Contains(opts.Only, p.id) {
 			continue
 		}
-		t, err := p.discover(home, platform)
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		t, err := p.discover(ctx, home, platform)
 		if err != nil {
-			log.Message("Skipping %s: %v", p.id, err)
+			skip(p.id, err)
 			continue
 		}
 		tasks = append(tasks, t)

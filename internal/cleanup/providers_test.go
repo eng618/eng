@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -42,7 +43,7 @@ func fakeHost(t *testing.T) (string, *[]string) {
 		return execx.Command("true")
 	}
 	MultiSelectPrompt = nil
-	probe = func(command string) (string, error) {
+	probe = func(_ context.Context, command string) (string, error) {
 		switch command {
 		case "npm cache --help":
 			return "npm cache npx rm\nnpm cache clean", nil
@@ -58,6 +59,8 @@ func fakeHost(t *testing.T) (string, *[]string) {
 			return "prune", nil
 		case "python3 -m pip cache --help":
 			return "purge", nil
+		case "docker info --format {{.ServerVersion}}":
+			return "1.0", nil
 		case "docker system df --format {{.Size}}|{{.Reclaimable}}":
 			return "1GB|500MB (50%)", nil
 		case "golangci-lint cache status":
@@ -110,7 +113,7 @@ func TestScopes(t *testing.T) {
 			log.SetWriters(&buf, &buf)
 			defer log.ResetWriters()
 			tc.opts.AutoApprove = !tc.opts.Scan
-			_, err := RunSystemCleanup(tc.opts)
+			_, err := RunSystemCleanup(t.Context(), tc.opts)
 			require.NoError(t, err)
 			require.Equal(t, tc.want, *calls)
 			require.FileExists(t, file)
@@ -133,7 +136,7 @@ func TestUnavailable(t *testing.T) {
 			case "missing":
 				lookPath = func(string) (string, error) { return "", os.ErrNotExist }
 			case "unsupported":
-				probe = func(string) (string, error) { return "clean", nil }
+				probe = func(context.Context, string) (string, error) { return "clean", nil }
 			case "unknown":
 				opts.Only = []string{"invalid"}
 			case "conflict":
@@ -141,7 +144,7 @@ func TestUnavailable(t *testing.T) {
 			case "empty":
 				opts.Only = []string{}
 			}
-			_, err := RunSystemCleanup(opts)
+			_, err := RunSystemCleanup(t.Context(), opts)
 			require.Error(t, err)
 			require.Empty(t, *calls)
 		})
@@ -154,7 +157,7 @@ func TestPromptWaitsIndefinitelyByDefault(t *testing.T) {
 		require.Zero(t, timeout)
 		return nil, context.Canceled
 	}
-	_, err := RunSystemCleanup(SystemCleanOptions{Docker: true})
+	_, err := RunSystemCleanup(t.Context(), SystemCleanOptions{Docker: true})
 	require.ErrorIs(t, err, context.Canceled)
 	require.Empty(t, *calls)
 }
@@ -169,11 +172,11 @@ func TestPromptCancellationAndDockerDeselection(t *testing.T) {
 		require.Contains(t, options[0], "Clear npx")
 		return defaults, context.DeadlineExceeded
 	}
-	_, err := RunSystemCleanup(opts)
+	_, err := RunSystemCleanup(t.Context(), opts)
 	require.ErrorIs(t, err, context.DeadlineExceeded)
 	require.Empty(t, *calls)
 	MultiSelectPrompt = func(_ string, options, _ []string, _ time.Duration) ([]string, error) { return options[:1], nil }
-	_, err = RunSystemCleanup(opts)
+	_, err = RunSystemCleanup(t.Context(), opts)
 	require.NoError(t, err)
 	require.Equal(t, []string{"npm cache npx rm --force"}, *calls)
 }
@@ -190,7 +193,8 @@ func TestPartialFailureAndSavings(t *testing.T) {
 		}
 		return os.Remove(file)
 	}
-	report, err := RunSystemCleanup(SystemCleanOptions{Only: []string{"npx", "go-build"}, AutoApprove: true})
+	opts := SystemCleanOptions{Only: []string{"npx", "go-build"}, AutoApprove: true}
+	report, err := RunSystemCleanup(t.Context(), opts)
 	require.Error(t, err)
 	require.Len(t, report.Items, 2)
 	require.Equal(t, StatusFailed, report.Items[0].Status)
@@ -214,7 +218,8 @@ func TestDerivedDataBoundary(t *testing.T) {
 	require.NoError(t, os.Mkdir(path, 0o700))
 	require.NoError(t, os.Symlink(outside, filepath.Join(path, "link")))
 	require.NoError(t, os.WriteFile(filepath.Join(path, "artifact"), []byte("data"), 0o600))
-	report, err := RunSystemCleanup(SystemCleanOptions{Only: []string{"xcode-derived-data"}, AutoApprove: true})
+	opts := SystemCleanOptions{Only: []string{"xcode-derived-data"}, AutoApprove: true}
+	report, err := RunSystemCleanup(t.Context(), opts)
 	require.NoError(t, err)
 	require.EqualValues(t, 4, report.TotalFreedBytes)
 	require.DirExists(t, path)
@@ -257,15 +262,62 @@ func TestScopedPreview(t *testing.T) {
 	for _, opts := range []SystemCleanOptions{{DryRun: true}, {Scan: true}} {
 		opts.Only = []string{"npx"}
 		buf.Reset()
-		_, err := RunSystemCleanup(opts)
+		_, err := RunSystemCleanup(t.Context(), opts)
 		require.NoError(t, err)
 		require.Contains(t, buf.String(), "npx")
 		require.NotContains(t, buf.String(), "[optional]")
 		look := lookPath
 		lookPath = func(string) (string, error) { return "", os.ErrNotExist }
-		_, err = RunSystemCleanup(opts)
+		_, err = RunSystemCleanup(t.Context(), opts)
 		lookPath = look
 		require.ErrorContains(t, err, "unavailable")
 		require.Empty(t, *calls)
+	}
+}
+
+func TestCancelScanBeforeSelection(t *testing.T) {
+	for _, stage := range []string{"discovery", "measurement"} {
+		t.Run(stage, func(t *testing.T) {
+			_, calls := fakeHost(t)
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			original := probe
+			probe = func(parent context.Context, command string) (string, error) {
+				if stage == "discovery" || strings.HasPrefix(command, "docker system df") {
+					cancel()
+					return "", parent.Err()
+				}
+				return original(parent, command)
+			}
+			MultiSelectPrompt = func(string, []string, []string, time.Duration) ([]string, error) {
+				t.Fatal("unexpected prompt after scan cancellation")
+				return nil, nil
+			}
+			_, err := RunSystemCleanup(ctx, SystemCleanOptions{Docker: true})
+			require.ErrorIs(t, err, context.Canceled)
+			require.Empty(t, *calls)
+		})
+	}
+}
+
+func TestCanceledSizeIsUnknown(t *testing.T) {
+	root := t.TempDir()
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	require.Equal(t, unknown, directorySize(ctx, root))
+	require.Zero(t, directorySize(t.Context(), root))
+}
+
+func BenchmarkDirectorySize(b *testing.B) {
+	root := b.TempDir()
+	for i := range 1000 {
+		if err := os.WriteFile(filepath.Join(root, strconv.Itoa(i)), []byte("cache"), 0o600); err != nil {
+			b.Fatal(err)
+		}
+	}
+	for b.Loop() {
+		if size := directorySize(b.Context(), root); size != 5000 {
+			b.Fatal(size)
+		}
 	}
 }

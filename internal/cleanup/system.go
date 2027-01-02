@@ -1,6 +1,7 @@
 package cleanup
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"path/filepath"
@@ -39,8 +40,11 @@ type CleanupTask struct {
 }
 
 // RunSystemCleanup orchestrates full host maintenance across OS types.
-func RunSystemCleanup(opts SystemCleanOptions) (*Report, error) {
+func RunSystemCleanup(ctx context.Context, opts SystemCleanOptions) (*Report, error) {
 	report := &Report{}
+	if err := ctx.Err(); err != nil {
+		return report, err
+	}
 	distro := detectDistro()
 
 	log.Verbose(opts.Verbose, "System detected: %s (OS: %s, ID: %s)", distro.PrettyName, distro.RawOS, distro.ID)
@@ -51,44 +55,33 @@ func RunSystemCleanup(opts SystemCleanOptions) (*Report, error) {
 	if opts.Only != nil && len(opts.Only) == 0 {
 		return report, fmt.Errorf("--only requires a cache ID")
 	}
-	scoped := opts.DevCaches || len(opts.Only) > 0
-	var tasks []CleanupTask
-	if !scoped {
-		tasks = buildAvailableTasks(distro, opts)
-	}
-	if scoped || !opts.AutoApprove || opts.DryRun || opts.Scan {
-		dev, err := developerTasks(opts, distro.RawOS)
-		if err != nil {
-			return report, err
-		}
-		if scoped {
-			for i := range dev {
-				dev[i].optional = false
-			}
-		}
-		tasks = append(tasks, dev...)
-	}
-	if !scoped && opts.Docker && IsDockerAvailable() {
-		tasks = append(tasks, CleanupTask{ID: "docker", Label: "Docker images and build cache", Category: "Containers"})
-	}
-	if len(opts.Only) > 0 {
-		for _, id := range opts.Only {
-			if !slices.ContainsFunc(tasks, func(t CleanupTask) bool { return t.ID == id }) {
-				return report, fmt.Errorf("requested cache %q unavailable", id)
-			}
-		}
+	tasks, err := discoverTasks(ctx, distro, opts)
+	if err != nil {
+		return report, err
 	}
 	if !opts.AutoApprove || opts.Scan || opts.DryRun {
-		var wg sync.WaitGroup
-		for i := range tasks {
-			wg.Go(tasks[i].measure)
+		scanStage("Measuring cleanup candidates...", func() {
+			var wg sync.WaitGroup
+			for i := range tasks {
+				wg.Go(func() { tasks[i].measure(ctx) })
+			}
+			wg.Wait()
+		})
+		if err := ctx.Err(); err != nil {
+			return report, err
 		}
-		wg.Wait()
 	}
 	if opts.Scan || opts.DryRun {
 		showInventory("Cleanup candidates", tasks)
 		if opts.Scan {
-			showInformation(distro.RawOS, tasks)
+			var info []CleanupTask
+			scanStage("Measuring additional storage...", func() { info = storageInformation(ctx, distro.RawOS, tasks) })
+			if err := ctx.Err(); err != nil {
+				return report, err
+			}
+			if info != nil {
+				showInventory("Information only (sizes may overlap)", info)
+			}
 		}
 		return report, nil
 	}
@@ -100,14 +93,76 @@ func RunSystemCleanup(opts SystemCleanOptions) (*Report, error) {
 	if err != nil {
 		return report, err
 	}
+	if err := ctx.Err(); err != nil {
+		return report, err
+	}
 	if len(selectedTasks) == 0 {
 		log.Message("No cleanup operations selected.")
 		return report, nil
 	}
-	return executeTasks(selectedTasks, opts)
+	return executeTasks(ctx, selectedTasks, opts)
 }
 
-func executeTasks(selectedTasks []CleanupTask, opts SystemCleanOptions) (*Report, error) {
+func discoverTasks(ctx context.Context, distro sysinfo.DistroInfo, opts SystemCleanOptions) ([]CleanupTask, error) {
+	scoped := opts.DevCaches || len(opts.Only) > 0
+	var tasks []CleanupTask
+	var skipped []string
+	var discoveryErr error
+	scanStage("Checking cleanup tools...", func() {
+		if !scoped {
+			tasks = buildAvailableTasks(ctx, distro, opts)
+		}
+		if scoped || !opts.AutoApprove || opts.DryRun || opts.Scan {
+			dev, err := developerTasks(ctx, opts, distro.RawOS, func(id string, err error) {
+				skipped = append(skipped, fmt.Sprintf("Skipping %s: %v", id, err))
+			})
+			if err != nil {
+				discoveryErr = err
+				return
+			}
+			if scoped {
+				for i := range dev {
+					dev[i].optional = false
+				}
+			}
+			tasks = append(tasks, dev...)
+		}
+		if !scoped && opts.Docker && ctx.Err() == nil {
+			if _, err := probe(ctx, "docker info --format {{.ServerVersion}}"); err == nil {
+				tasks = append(tasks, CleanupTask{
+					ID: "docker", Label: "Docker images and build cache", Category: "Containers",
+				})
+			}
+		}
+	})
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if discoveryErr != nil {
+		return nil, discoveryErr
+	}
+	for _, message := range skipped {
+		log.Message("%s", message)
+	}
+	if len(opts.Only) > 0 {
+		for _, id := range opts.Only {
+			if !slices.ContainsFunc(tasks, func(t CleanupTask) bool { return t.ID == id }) {
+				return nil, fmt.Errorf("requested cache %q unavailable", id)
+			}
+		}
+	}
+	return tasks, nil
+}
+
+func scanStage(message string, run func()) {
+	if ui.DisableProgress || !ui.IsTerminal(ui.Out) {
+		run()
+		return
+	}
+	ui.RunWithDelayedSpinner(message, 400*time.Millisecond, run)
+}
+
+func executeTasks(ctx context.Context, selectedTasks []CleanupTask, opts SystemCleanOptions) (*Report, error) {
 	report := &Report{}
 	var multiSpinner *ui.MultiSpinner
 	if !ui.DisableProgress &&
@@ -121,6 +176,9 @@ func executeTasks(selectedTasks []CleanupTask, opts SystemCleanOptions) (*Report
 	}
 
 	for _, task := range selectedTasks {
+		if err := ctx.Err(); err != nil {
+			return report, err
+		}
 		if task.ID == "docker" {
 			result, err := RunDockerCleanup(opts.DockerOpts)
 			if err != nil {
@@ -133,7 +191,10 @@ func executeTasks(selectedTasks []CleanupTask, opts SystemCleanOptions) (*Report
 			}
 			continue
 		}
-		before := directorySize(task.path)
+		before := directorySize(ctx, task.path)
+		if err := ctx.Err(); err != nil {
+			return report, err
+		}
 		var sp ui.ProgressSpinner
 		if multiSpinner != nil {
 			sp = multiSpinner.AddSpinner(fmt.Sprintf("Running %s...", task.Label))
@@ -142,7 +203,7 @@ func executeTasks(selectedTasks []CleanupTask, opts SystemCleanOptions) (*Report
 		freedBytes, outputMsg, err := task.Execute(opts)
 		measured := ""
 		if before >= 0 {
-			if after := directorySize(task.path); after >= 0 {
+			if after := directorySize(ctx, task.path); after >= 0 {
 				freedBytes = max(0, before-after)
 				measured = sizeText(freedBytes)
 			}
@@ -187,7 +248,7 @@ func executeTasks(selectedTasks []CleanupTask, opts SystemCleanOptions) (*Report
 	return report, nil
 }
 
-func buildAvailableTasks(distro sysinfo.DistroInfo, opts SystemCleanOptions) []CleanupTask {
+func buildAvailableTasks(ctx context.Context, distro sysinfo.DistroInfo, opts SystemCleanOptions) []CleanupTask {
 	var tasks []CleanupTask
 
 	// 1. Package Manager Cleanup
@@ -314,7 +375,7 @@ func buildAvailableTasks(distro sysinfo.DistroInfo, opts SystemCleanOptions) []C
 		if t.IsAvailable() {
 			switch t.ID {
 			case "brew-cleanup":
-				t.path, _ = probe("brew --cache")
+				t.path, _ = probe(ctx, "brew --cache")
 			case "asdf-cleanup":
 				if home, err := userHomeDir(); err == nil {
 					t.path = filepath.Join(asdf.GetASDFDataDir(home), "installs")

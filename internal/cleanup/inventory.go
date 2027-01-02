@@ -2,6 +2,7 @@ package cleanup
 
 import (
 	"cmp"
+	"context"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -16,12 +17,15 @@ import (
 
 const unknown int64 = -1
 
-func directorySize(path string) int64 {
-	if !filepath.IsAbs(path) || path == "/" {
+func directorySize(ctx context.Context, path string) int64 {
+	if ctx.Err() != nil || !filepath.IsAbs(path) || path == "/" {
 		return unknown
 	}
 	var total int64
 	err := filepath.WalkDir(path, func(_ string, d fs.DirEntry, err error) error {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
 		if err != nil {
 			return err
 		}
@@ -50,8 +54,8 @@ func sizeText(n int64) string {
 	return humanize.IBytes(uint64(n))
 }
 
-func dockerUsage() (int64, int64) {
-	out, err := probe("docker system df --format {{.Size}}|{{.Reclaimable}}")
+func dockerUsage(ctx context.Context) (int64, int64) {
+	out, err := probe(ctx, "docker system df --format {{.Size}}|{{.Reclaimable}}")
 	if err != nil || out == "" {
 		return unknown, unknown
 	}
@@ -70,13 +74,13 @@ func dockerUsage() (int64, int64) {
 	return size, estimate
 }
 
-func (t *CleanupTask) measure() {
-	t.size, t.estimate = directorySize(t.path), unknown
+func (t *CleanupTask) measure(ctx context.Context) {
+	t.size, t.estimate = directorySize(ctx, t.path), unknown
 	if t.full {
 		t.estimate = t.size
 	}
 	if t.ID == "docker" {
-		t.size, t.estimate = dockerUsage()
+		t.size, t.estimate = dockerUsage(ctx)
 	}
 }
 
@@ -95,17 +99,20 @@ func showInventory(title string, tasks []CleanupTask) {
 	}
 }
 
-func showInformation(platform string, tasks []CleanupTask) {
+func storageInformation(ctx context.Context, platform string, tasks []CleanupTask) []CleanupTask {
 	home, err := userHomeDir()
 	if err != nil {
-		return
+		return nil
 	}
 	var info []CleanupTask
 	add := func(id, label, path string) {
+		if ctx.Err() != nil {
+			return
+		}
 		if _, err := os.Lstat(path); os.IsNotExist(err) {
 			return
 		}
-		info = append(info, CleanupTask{ID: id, Label: label, size: directorySize(path)})
+		info = append(info, CleanupTask{ID: id, Label: label, size: directorySize(ctx, path)})
 	}
 	cache, _ := os.UserCacheDir()
 	add("app-caches", "Application caches", cache)
@@ -123,5 +130,5 @@ func showInformation(platform string, tasks []CleanupTask) {
 			info = append(info, CleanupTask{ID: "docker", Label: "Docker engine storage", size: t.size})
 		}
 	}
-	showInventory("Information only (sizes may overlap)", info)
+	return info
 }
