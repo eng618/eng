@@ -1,5 +1,17 @@
 <a name="unreleased"></a>
 
+## [1.72.0](https://github.com/eng618/eng/compare/v1.71.0...v1.72.0) (2027-01-02)
+
+
+### Features
+
+* **clean:** Save and reuse named developer cache profiles ([a87094d](https://github.com/eng618/eng/commit/a87094db393f5566835efa222346f405eea77710))
+
+
+### Documentation
+
+* Explain how to preview and reuse cleanup profiles across hosts ([2853cbd](https://github.com/eng618/eng/commit/2853cbd1be6bb3e337c2b46acda40a7bb10c34a8))
+
 ## [1.71.0](https://github.com/eng618/eng/compare/v1.70.0...v1.71.0) (2027-01-02)
 
 
