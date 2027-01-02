@@ -241,13 +241,21 @@ func (p provider) discover(ctx context.Context, home, platform string) (CleanupT
 	return t, p.validate(home, t.path)
 }
 
+// ValidateCacheIDs checks cache names without probing the current machine.
+func ValidateCacheIDs(ids []string) error {
+	for _, id := range ids {
+		if !slices.ContainsFunc(providers, func(p provider) bool { return p.id == id }) {
+			return fmt.Errorf("unknown cache ID %q", id)
+		}
+	}
+	return nil
+}
+
 func developerTasks(
 	ctx context.Context, opts SystemCleanOptions, platform string, skip func(string, error),
 ) ([]CleanupTask, error) {
-	for _, id := range opts.Only {
-		if !slices.ContainsFunc(providers, func(p provider) bool { return p.id == id }) {
-			return nil, fmt.Errorf("unknown cache ID %q", id)
-		}
+	if err := ValidateCacheIDs(opts.Only); err != nil {
+		return nil, err
 	}
 	home, err := userHomeDir()
 	if err != nil {

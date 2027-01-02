@@ -43,6 +43,9 @@ asdf and Docker defaults. A prompt timeout cancels cleanup.
 dart, bun, pnpm, uv). --only accepts these IDs plus npm, go-modules, pip and
 xcode-derived-data. Full clears can require downloads or rebuilds.
 
+--profile loads a named --only selection from your config. Use eng clean profile
+to manage profiles. Profiles never store approval. Missing caches stop the run.
+
 --scan includes report-only storage. --dry-run previews available operations.
 Items marked [optional] start unchecked. Unavailable --only IDs fail even in preview.
 Both skip prompts and cleanup. Press Ctrl+C during scanning to stop before cleanup.
@@ -53,10 +56,22 @@ Sizes may overlap and pruning may free less.`,
   eng clean --dev-caches
   eng clean --dev-caches -y
   eng clean --only npx,go-build
-  eng clean --only go-modules -y`,
+  eng clean --only go-modules -y
+  eng clean profile save daily --only npx,go-build
+  eng clean --profile daily --dry-run
+  eng clean --profile daily`,
 	RunE: func(cmd *cobra.Command, _args []string) error {
 		if cmd.Flags().Changed("only") && len(only) == 0 {
 			return fmt.Errorf("--only requires a cache ID")
+		}
+		ids := only
+		if cmd.Flags().Changed("profile") {
+			name, _ := cmd.Flags().GetString("profile")
+			var err error
+			ids, err = profileSelection(cmd, name)
+			if err != nil {
+				return err
+			}
 		}
 		headerStyle := lipgloss.NewStyle().
 			Bold(true).
@@ -69,7 +84,7 @@ Sizes may overlap and pruning may free less.`,
 		isVerbose := cmdutil.IsVerbose(cmd)
 
 		opts := cleanup.SystemCleanOptions{
-			Scan: scan, DevCaches: devCaches, Only: only,
+			Scan: scan, DevCaches: devCaches, Only: ids,
 			Docker: dockerFlagCleanSys,
 			DockerOpts: cleanup.DockerCleanOptions{
 				All:        allImagesFlagCleanSys,
@@ -108,7 +123,9 @@ func init() {
 	f.BoolVar(&scan, "scan", false, "Show a read-only storage inventory")
 	f.BoolVar(&devCaches, "dev-caches", false, "Limit cleanup to routine developer caches")
 	f.StringSliceVar(&only, "only", nil, "Limit cleanup to comma-separated cache IDs")
-	CleanCmd.MarkFlagsMutuallyExclusive("dev-caches", "only")
+	f.String("profile", "", "Limit cleanup to a named cache selection")
+	CleanCmd.MarkFlagsMutuallyExclusive("dev-caches", "only", "profile")
+	CleanCmd.AddCommand(newProfileCommand())
 	CleanCmd.Flags().BoolVar(&dockerFlagCleanSys, "docker", true, "Include Docker container & image cleanup")
 	CleanCmd.Flags().
 		BoolVar(&allImagesFlagCleanSys, "all-images", false, "Prune all unused Docker images regardless of age")

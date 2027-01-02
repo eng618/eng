@@ -163,8 +163,8 @@ var knownTopLevelKeys = map[string]bool{
 	"version": true, "email": true, "verbose": true, "git": true,
 	"dotfiles": true, "containers": true, "projects": true,
 	"telemetry": true, "gitlab": true, "proxy": true, "proxies": true,
-	"antigravity": true,
-	"user-email":  true, // legacy, migrated by MigrateMap
+	"antigravity": true, "cleanup_profiles": true,
+	"user-email": true, // legacy, migrated by MigrateMap
 }
 
 // FindUnknownKeys returns sorted top-level keys in the config file that are

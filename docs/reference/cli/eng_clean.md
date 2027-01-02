@@ -12,6 +12,9 @@ asdf and Docker defaults. A prompt timeout cancels cleanup.
 dart, bun, pnpm, uv). --only accepts these IDs plus npm, go-modules, pip and
 xcode-derived-data. Full clears can require downloads or rebuilds.
 
+--profile loads a named --only selection from your config. Use eng clean profile
+to manage profiles. Profiles never store approval. Missing caches stop the run.
+
 --scan includes report-only storage. --dry-run previews available operations.
 Items marked [optional] start unchecked. Unavailable --only IDs fail even in preview.
 Both skip prompts and cleanup. Press Ctrl+C during scanning to stop before cleanup.
@@ -31,6 +34,9 @@ eng clean [flags]
   eng clean --dev-caches -y
   eng clean --only npx,go-build
   eng clean --only go-modules -y
+  eng clean profile save daily --only npx,go-build
+  eng clean --profile daily --dry-run
+  eng clean --profile daily
 ```
 
 ### Options
@@ -49,6 +55,7 @@ eng clean [flags]
       --older-than string         Filter age for unused Docker images (e.g. 168h) (default "168h")
       --only strings              Limit cleanup to comma-separated cache IDs
       --packages[=true|false]     Clean OS package manager caches (APT/DNF) (default true)
+      --profile string            Limit cleanup to a named cache selection
       --scan[=true|false]         Show a read-only storage inventory
   -y, --yes[=true|false]          Approve defaults or the specified cache selection without prompting
 ```
@@ -64,4 +71,5 @@ eng clean [flags]
 ### SEE ALSO
 
 * [eng](eng.md)	 - A personal CLI to facilitate workflow and system maintenance.
+* [eng clean profile](eng_clean_profile.md)	 - Manage named developer cache selections
 
