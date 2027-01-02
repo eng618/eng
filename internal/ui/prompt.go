@@ -9,6 +9,9 @@ import (
 	"github.com/eng618/eng/internal/ui/theme"
 )
 
+// ErrNoTerminal indicates a prompt cannot read and display choices interactively.
+var ErrNoTerminal = errors.New("interactive selection requires a terminal on both stdin and stdout")
+
 // Wrapper functions for testing.
 var (
 	Confirm          = ConfirmImpl
@@ -22,6 +25,9 @@ var (
 
 // ConfirmImpl prompts the user with a yes/no question using the default theme.
 func ConfirmImpl(message string, defaultVal bool) (bool, error) {
+	if !CanPrompt() {
+		return false, ErrNoTerminal
+	}
 	val := defaultVal
 	err := huh.NewForm(
 		huh.NewGroup(
@@ -33,10 +39,7 @@ func ConfirmImpl(message string, defaultVal bool) (bool, error) {
 		),
 	).WithTheme(theme.EngTheme()).Run()
 	if err != nil {
-		if errors.Is(err, huh.ErrUserAborted) {
-			return false, err
-		}
-		return defaultVal, err
+		return false, err
 	}
 	return val, nil
 }
@@ -45,6 +48,9 @@ func ConfirmImpl(message string, defaultVal bool) (bool, error) {
 // It uses the shared Eng huh theme so destructive confirms look identical
 // everywhere; callers should prefer this over ad-hoc fmt.Scan confirms.
 func ConfirmDangerImpl(message string) (bool, error) {
+	if !CanPrompt() {
+		return false, ErrNoTerminal
+	}
 	val := false
 	err := huh.NewForm(
 		huh.NewGroup(
@@ -57,9 +63,6 @@ func ConfirmDangerImpl(message string) (bool, error) {
 		),
 	).WithTheme(theme.EngTheme()).Run()
 	if err != nil {
-		if errors.Is(err, huh.ErrUserAborted) {
-			return false, err
-		}
 		return false, err
 	}
 	return val, nil
@@ -175,6 +178,9 @@ func MultiSelectWithTimeout(
 	options, defaultSelected []string,
 	timeout time.Duration,
 ) ([]string, error) {
+	if !CanPrompt() {
+		return nil, ErrNoTerminal
+	}
 	var val []string
 
 	huhOptions := make([]huh.Option[string], len(options))

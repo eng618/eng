@@ -342,7 +342,7 @@ func runAptCleanup(isVerbose, autoApprove bool, cleanupTimeout int) error {
 
 var (
 	cleanupPrompt      = ui.MultiSelectWithTimeout
-	cleanupInteractive = func() bool { return ui.IsTerminal(os.Stdin) && ui.IsTerminal(os.Stdout) }
+	cleanupInteractive = ui.CanPrompt
 )
 
 func executeCleanupOperations(availableOps []cleanupOperation, isVerbose, autoApprove bool, cleanupTimeout int) error {

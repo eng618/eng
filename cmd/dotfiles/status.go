@@ -1,8 +1,6 @@
 package dotfiles
 
 import (
-	"os"
-
 	"github.com/charmbracelet/lipgloss"
 	"github.com/spf13/cobra"
 
@@ -120,9 +118,7 @@ func offerDiffPrompt(isVerbose bool, repoPath, worktreePath string, staged bool,
 var statusConfirmPrompt = ui.Confirm
 
 // statusCanPrompt reports whether it is safe to prompt. Injectable for tests.
-var statusCanPrompt = func() bool {
-	return ui.IsTerminal(os.Stdin) && ui.IsTerminal(os.Stdout)
-}
+var statusCanPrompt = ui.CanPrompt
 
 // checkStatus is injectable for tests to avoid executing git.
 var checkStatus = func(repoPath, worktreePath string) error {

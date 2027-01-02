@@ -26,3 +26,12 @@ func IsTerminal(w io.Writer) bool {
 	}
 	return false
 }
+
+// CanPrompt reports whether both input and output support interactive forms.
+func CanPrompt() bool {
+	return canPrompt(IsTerminal)
+}
+
+func canPrompt(terminal func(io.Writer) bool) bool {
+	return terminal(os.Stdin) && terminal(os.Stdout)
+}
