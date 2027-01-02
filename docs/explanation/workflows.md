@@ -25,6 +25,7 @@ flowchart TD
     F --> G[Stop without cleanup]
     E -->|No terminal without batch flags| G
     E -->|Interactive| H[Measure and show multi-select]
+    B -->|Interrupt during scan| G
     H -->|Cancel or explicit timeout| G
     H -->|Empty selection| G
     H -->|Submit choices| I[Run selected tasks]
@@ -207,12 +208,12 @@ related paths, and large changes require shared state or recovery design.
 | 4 · Fixed       | [Clean preview](../../internal/cleanup/system.go) omitted unavailable IDs                                 | Explicit IDs are checked before preview and optional items are marked                                                                                             | Small  |
 | 5 · Fixed       | [Process signals](../../cmd/kill/kill_process.go) lacked a preview                                        | Dry runs query process names and display the signal without invoking kill                                                                                         | Small  |
 | 6 · Partial     | Shared confirmations and multi-selects require terminal input and output                                  | Missing either stream returns no choices. Review custom pickers and text prompts separately                                                                       | Medium |
-| 7 · Medium      | [Cleanup measurement](../../internal/cleanup/system.go) waits for every candidate before selection        | Benchmark a slow directory and show progress before the wait. Test early cancellation and keep unknown sizes distinct from zero                                   | Medium |
+| 7 · Fixed       | [Cleanup measurement](../../internal/cleanup/system.go) could leave a quiet terminal during slow scans    | Each scan stage shows progress after 400 ms on a terminal. Ctrl+C cancels discovery and measurement before selection                                              | Medium |
 | 8 · Medium      | Batch failures require correlating summaries with session logs                                            | Include a log pointer and failed targets in supported batch summaries. Test mixed outcomes and exclude credentials. Offer retry only for verified safe operations | Medium |
 | 9 · Exploratory | Repeated cache selections across hosts may justify saved profiles                                         | First compare repeated use of scoped flags with a named preset. Require preview, report unavailable IDs and never persist approval                                | Large  |
 
 Check custom pickers and text prompts separately before extending the terminal policy.
-Measure rank 7 before changing concurrency. Defer automatic retries and saved profiles until repeated use justifies
+Defer automatic retries and saved profiles until repeated use justifies
 the added state. Reuse existing dashboard filters and shortcuts before adding more controls.
 
 ## Verification checklist
